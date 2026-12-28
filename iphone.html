@@ -8,6 +8,12 @@
 
 
 <style type="text/css">
+
+	body {
+        /* Disables pull-to-refresh. */
+        overscroll-behavior-y: none;
+    }
+
 	body {margin:0;padding:0; background:#000; color:#fff}
 	#main_loop_sound {}
 	#interface {
@@ -137,8 +143,8 @@
 	}
 	
 	
-	SLOW=true;
-	DONT_MOVE_CAMERA=true;
+	SLOW=false;
+	DONT_MOVE_CAMERA=false;
 	
 	
 	
@@ -373,6 +379,9 @@ function deb(txt) {
 		IntfEnd.style.visibility="hidden";
 		IntfHi.style.visibility="hidden";
 		GameInit();
+		var bgSound = document.getElementById("main_loop_sound");
+		bgSound.play();
+
 		document.body.ontouchstart=TouchStart;
 		document.body.ontouchmove=TouchMove;
 		document.body.ontouchend=TouchEnd;
@@ -437,7 +446,7 @@ function deb(txt) {
   <source src="media/blipczt.mp3" />
 </audio>
 
-<audio id="main_loop_sound" autobuffer loop autoplay>
+<audio id="main_loop_sound" autobuffer loop>
   <source src="media/3tris_main_loop.ogg" />
   <source src="media/3tris_main_loop.mp3" />
 </audio>

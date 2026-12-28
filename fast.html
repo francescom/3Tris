@@ -4,7 +4,10 @@
 <style type="text/css">
 	body {margin:0;padding:0; background:#000; color:#fff}
 	
-	
+	body {
+        /* Disables pull-to-refresh. */
+        overscroll-behavior-y: none;
+    }
 	
 	#interface {
 		font-family: Arial,Helvetica,sans-serif,sans;
@@ -182,7 +185,11 @@ sdk\:cacher {
 		IntfStart.style.visibility="hidden";
 		IntfEnd.style.visibility="hidden";
 		IntfHi.style.visibility="hidden";
+
 		GameInit();
+		var bgSound = document.getElementById("main_loop_sound");
+		bgSound.play();
+
 	}
 	function ResetIntfToStart() {
 		var Intf = document.getElementById("interface" );
@@ -246,7 +253,7 @@ sdk\:cacher {
   <source src="media/blipczt.mp3" />
 </audio>
 
-<audio id="main_loop_sound" autobuffer loop autoplay>
+<audio id="main_loop_sound" autobuffer loop>
   <source src="media/3tris_main_loop.ogg" />
   <source src="media/3tris_main_loop.mp3" />
 </audio>

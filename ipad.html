@@ -133,8 +133,8 @@
 	}
 	
 	
-	SLOW=true;
-	DONT_MOVE_CAMERA=true;
+	SLOW=false;
+	DONT_MOVE_CAMERA=false;
 	GameBorder=60;
 	
 	
@@ -370,6 +370,9 @@ function deb(txt) {
 		IntfEnd.style.visibility="hidden";
 		IntfHi.style.visibility="hidden";
 		GameInit();
+		var bgSound = document.getElementById("main_loop_sound");
+		bgSound.play();
+
 		document.body.ontouchstart=TouchStart;
 		document.body.ontouchmove=TouchMove;
 		document.body.ontouchend=TouchEnd;
