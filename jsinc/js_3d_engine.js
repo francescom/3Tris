@@ -376,7 +376,7 @@ function ZAveragerPoints(Pts) {
 	var P;
 	for(var i=0;i<Pts.length;i++) {
 		P=rotateToCamera(Pts[i]);
-		ZSum+=Math.sqrt(P[0]*P[0]+P[1]*P[1]+(P[2]+10000)*(P[2]+10000));
+		ZSum+=Math.sqrt(P[0]*P[0]+P[1]*P[1]+(P[2]+1000)*(P[2]+1000));
 	}
 	return ZSum/i;
 }

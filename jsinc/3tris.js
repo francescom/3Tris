@@ -260,6 +260,7 @@ function ResetAll() {
 	GameRz = 0;
 	GameEasyMode = false;
 	GameLevel=1;
+	UpdateLevel(GameLevel);
 	GameScore=0;
 	UpdateScore(0);
 	GameLines=0;

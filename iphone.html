@@ -379,8 +379,7 @@ function deb(txt) {
 		IntfEnd.style.visibility="hidden";
 		IntfHi.style.visibility="hidden";
 		GameInit();
-		var bgSound = document.getElementById("main_loop_sound");
-		bgSound.play();
+		PlaySound("main_loop_sound");
 
 		document.body.ontouchstart=TouchStart;
 		document.body.ontouchmove=TouchMove;

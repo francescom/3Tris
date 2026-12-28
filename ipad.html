@@ -126,10 +126,12 @@
 	}
 	
 	function PlaySound(Nme) {
-		// No bloody sounds on iPod / iPhone
+		var Snd = document.getElementById(Nme);
+		if(Snd) Snd.play();
 	}
 	function StopSound(Nme) {
-		// No bloody sounds on iPod / iPhone
+		var Snd = document.getElementById(Nme);
+		if(Snd) Snd.pause();
 	}
 	
 	
@@ -370,8 +372,7 @@ function deb(txt) {
 		IntfEnd.style.visibility="hidden";
 		IntfHi.style.visibility="hidden";
 		GameInit();
-		var bgSound = document.getElementById("main_loop_sound");
-		bgSound.play();
+		PlaySound("main_loop_sound");
 
 		document.body.ontouchstart=TouchStart;
 		document.body.ontouchmove=TouchMove;
@@ -422,6 +423,36 @@ function deb(txt) {
 
 <sdk:cacher id="score_3tris_last"></sdk:cacher>
 <sdk:cacher id="score_3tris_max"></sdk:cacher>
+
+<audio id="wall_sound" autobuffer>
+  <source src="media/3tris_wall.ogg" />
+  <source src="media/3tris_wall.mp3" />
+</audio>
+
+<audio id="piece_sound" autobuffer>
+  <source src="media/3tris_pce.ogg" />
+  <source src="media/3tris_pce.mp3" />
+</audio>
+
+<audio id="no_move_sound" autobuffer loop>
+  <source src="media/blipczt.ogg" />
+  <source src="media/blipczt.mp3" />
+</audio>
+
+<audio id="main_loop_sound" autobuffer loop>
+  <source src="media/3tris_main_loop.ogg" />
+  <source src="media/3tris_main_loop.mp3" />
+</audio>
+
+<audio id="good_music_sound" autobuffer>
+  <source src="media/music_loop1.ogg" />
+  <source src="media/music_loop1.mp3" />
+</audio>
+
+<audio id="bad_music_sound" autobuffer>
+  <source src="media/music_loop2.ogg" />
+  <source src="media/music_loop2.mp3" />
+</audio>
 
 </body>
 </html>

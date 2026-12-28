@@ -348,7 +348,7 @@ var globalSound=false;
 function PlaySoundUnique(Nme) {
 	if(globalSound) StopSound(globalSound);
 	var Snd = document.getElementById(Nme);
-	Snd.play();
+	if(Snd) Snd.play();
 	globalSound=Nme;
 }
 
