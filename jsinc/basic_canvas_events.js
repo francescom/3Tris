@@ -13,7 +13,7 @@ var canvas=false;
 var ctx=false;
 var MaxW = 0;
 var MaxH = 0;
-var VIEW_SIZE = 900;
+var VIEW_SIZE = 758;		// 5 cells of 144 and the frame
 var ViewScale = 1;
 var BlendToColor = '0,0,0';
 var BlendAmount = 0;
@@ -292,24 +292,48 @@ function DrawBlend() {
 }
 
 
+// Sizes in 3tris.css of the info, as a row at the bottom or as a column on the right
+var HUD_ROW=72;
+var HUD_COLUMN=76;
+
+// Where the well goes, in page pixels: center and side of its square.
+// Seen straight it fills the short side of the screen. If the screen is almost a
+// square it shrinks, just enough to leave room for the info
+function ViewLayout() {
+	var Box=document.getElementById('container');
+	var W=Box.clientWidth || 1,H=Box.clientHeight || 1;
+	var Row=Math.min(W,H-HUD_ROW),Column=Math.min(H,W-HUD_COLUMN);
+	var IsRow=(Row!=Column)?(Row>Column):(H>=W);
+	var Side=Math.max(1,IsRow?Row:Column);
+	Box.className=IsRow?"row":"column";
+	return {
+		w:W,
+		h:H,
+		side:Side,
+		// In the middle of the screen, or as near as the info allows
+		x:IsRow?W/2:Math.min(W/2,W-HUD_COLUMN-Side/2),
+		y:IsRow?Math.min(H/2,H-HUD_ROW-Side/2):H/2
+	};
+}
+
 var MyCanvasEventPrevOnresize = window.onResize;
 
 function MyCanvasEventResize() {
 	if(!ctx) return; // the page is not ready yet
 	if(MyCanvasEventPrevOnresize != undefined) MyCanvasEventPrevOnresize();
 
-	var container = document.getElementById('container'); 
-	var W = container.clientWidth || 1;
-	var H = container.clientHeight || 1;
-	// The game always draws on a view whose short side is VIEW_SIZE, then scaled to
-	// the screen: the perspective is the same everywhere, and the well never gets cut
-	ViewScale=Math.min(W,H)/VIEW_SIZE;
-	MaxW = W/ViewScale;
-	MaxH = H/ViewScale;
+	var V = ViewLayout();
+	// The well is always drawn VIEW_SIZE wide, then scaled to the screen: so the
+	// perspective is the same everywhere
+	ViewScale=V.side/VIEW_SIZE;
+	MaxW = V.w/ViewScale;
+	MaxH = V.h/ViewScale;
+	OriginX = V.x/ViewScale;
+	OriginY = V.y/ViewScale;
 	// Sharp on high density screens
 	var Density=Classic.light?1:Math.min(window.devicePixelRatio || 1,2);
-	canvas.width=Math.round(W*Density);
-	canvas.height=Math.round(H*Density);
+	canvas.width=Math.round(V.w*Density);
+	canvas.height=Math.round(V.h*Density);
 	ctx.setTransform(Density*ViewScale,0,0,Density*ViewScale,0,0);
 	ctx.lineWidth=1/ViewScale;
 	// MyCanvasEventIdleLoop();

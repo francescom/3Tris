@@ -14,13 +14,15 @@
 </head><body>
 
 <div id="game">
-	<div id="container"><canvas id="canvas"></canvas></div>
-	<div id="hud">
-		<button id="burger" type="button" aria-label="Menu">&#9776;</button>
-		<div class="box"><div class="label">Score</div><div id="score_txt">0</div></div>
-		<div class="box"><div class="label">Level</div><div id="level_txt">1</div></div>
-		<div class="box"><div class="label">Current</div><img id="curr_img" src="3d/3tris_1.gif" alt=""></div>
-		<div class="box"><div class="label">Next</div><img id="next_img" src="3d/3tris_0.gif" alt=""></div>
+	<div id="container">
+		<canvas id="canvas"></canvas>
+		<div id="hud">
+			<button id="burger" type="button" aria-label="Menu">&#9776;</button>
+			<div class="box"><div class="label">Score</div><div id="score_txt">0</div></div>
+			<div class="box"><div class="label">Level</div><div id="level_txt">1</div></div>
+			<div class="box"><div class="label">Current</div><img id="curr_img" src="3d/3tris_1.gif" alt=""></div>
+			<div class="box"><div class="label">Next</div><img id="next_img" src="3d/3tris_0.gif" alt=""></div>
+		</div>
 	</div>
 </div>
 
@@ -44,6 +46,7 @@
 		<div class="option"><span>Effects</span><button type="button" data-option="effects" data-value="on">On</button><button type="button" data-option="effects" data-value="off">Off</button></div>
 		<div class="option"><span>Landing</span><button type="button" data-option="landing" data-value="on">On</button><button type="button" data-option="landing" data-value="off">Off</button></div>
 		<div class="option"><span>Graphics</span><button type="button" data-option="graphics" data-value="classic">Classic</button><button type="button" data-option="graphics" data-value="ray">Ray</button></div>
+		<div class="option" id="fullscreen_option"><span>Full screen</span><button type="button" data-option="fullscreen" data-value="on">On</button><button type="button" data-option="fullscreen" data-value="off">Off</button></div>
 		<div id="graphics_note"></div>
 		<div class="help help_keys"><b>Arrows</b> move, <b>A S D</b> rotate, <b>Space</b> drops</div>
 		<div class="help help_touch"><b>1 finger</b> moves, <b>2</b> rotate, <b>3</b> drop</div>

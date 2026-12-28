@@ -15,7 +15,7 @@ function El(Id) { return document.getElementById(Id); }
 
 ///////         OPTIONS, remembered by the browser
 
-var Options={music:"on",effects:"on",landing:"on",graphics:"ray"};
+var Options={music:"on",effects:"on",landing:"on",graphics:"ray",fullscreen:"on"};
 
 function LoadOptions() {
 	for(var k in Options) try {
@@ -85,6 +85,47 @@ document.addEventListener("keydown",RetryMusic);
 var SoundsUnlocked=false;
 
 
+///////         FULL SCREEN: only from a touch, a click or a key, as browsers want
+
+var Page=document.documentElement;
+var RequestFull=Page.requestFullscreen || Page.webkitRequestFullscreen || Page.mozRequestFullScreen;
+var ExitFull=document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+
+function IsFull() {
+	return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+}
+
+function CanBeFull() {
+	// Not on iPhone, and not needed when opened from the Home screen
+	return !!RequestFull && !!ExitFull && !navigator.standalone && document.fullscreenEnabled!==false;
+}
+
+function GoFull() {
+	if(!CanBeFull() || IsFull() || Options.fullscreen!="on") return;
+	try {
+		var Done=RequestFull.call(Page,{navigationUI:"hide"});
+		if(Done && Done["catch"]) Done["catch"](function() {});
+	} catch(err) { }
+}
+
+function LeaveFull() {
+	if(!IsFull()) return;
+	try {
+		var Done=ExitFull.call(document);
+		if(Done && Done["catch"]) Done["catch"](function() {});
+	} catch(err) { }
+}
+
+// Left with Esc or with the back gesture: it is also a pause
+function FullChanged() {
+	if(!IsFull() && GAME_IN_PLAY) OpenMenu();
+}
+document.addEventListener("fullscreenchange",FullChanged,false);
+document.addEventListener("webkitfullscreenchange",FullChanged,false);
+
+if(!CanBeFull()) El("fullscreen_option").style.display="none";
+
+
 ///////         START SCREEN
 
 function StartButton() {
@@ -104,6 +145,7 @@ function StartButton() {
 	}
 	globalSound="main_loop_sound";
 	RestartSound("main_loop_sound");
+	GoFull();
 }
 
 function ResetIntfToStart() {
@@ -154,6 +196,7 @@ function CloseMenu() {
 	GameTickTimer=getTimer()-TimeToFall;
 	GAME_HALTED=false;
 	PlaySound("main_loop_sound");
+	GoFull();
 }
 
 function ShowOptions() {
@@ -175,6 +218,10 @@ El("menu").addEventListener("click",function(e) {
 	var k=e.target.getAttribute("data-option");
 	if(!k) return;
 	SetOption(k,e.target.getAttribute("data-value"));
+	if(k=="fullscreen") {
+		if(Options.fullscreen=="on") GoFull();
+		else LeaveFull();
+	}
 	if(k=="graphics") {
 		GraphicsNote("");
 		SetGraphics();

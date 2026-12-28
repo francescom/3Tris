@@ -17,58 +17,55 @@ html, body {
 	-webkit-text-size-adjust: 100%;
 }
 
-/* Portrait: the well on top, the info in a row below */
+/* The well takes all the screen it can: ViewLayout() in basic_canvas_events.js decides
+   if the info is a row at the bottom or a column on the right, and reserves its space */
 #game {
 	position: fixed;
 	left: 0; top: 0; right: 0; bottom: 0;
-	display: -webkit-flex;
-	display: flex;
-	-webkit-flex-direction: column;
-	flex-direction: column;
 	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 	touch-action: none;
 }
-#container { position: relative; -webkit-flex: 1; flex: 1; min-width: 0; min-height: 0; }
+#container { position: relative; width: 100%; height: 100%; overflow: hidden; }
 #canvas, .view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 
 #hud {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	z-index: 2;
 	display: -webkit-flex;
 	display: flex;
 	-webkit-justify-content: space-around;
 	justify-content: space-around;
-	-webkit-flex: none;
-	flex: none;
-	padding: 8px 4px;
 }
-.box { width: 84px; min-width: 0; text-align: center; }
-.box img { display: block; width: 60px; height: 45px; margin: 6px auto; }
-.label { margin: 3px 0; font-size: 11px; text-transform: uppercase; color: #999; }
-#score_txt, #level_txt { font-size: 22px; line-height: 57px; }
+.row #hud { left: 0; height: 72px; }
+.column #hud {
+	top: 0;
+	width: 76px;
+	-webkit-flex-direction: column;
+	flex-direction: column;
+	-webkit-align-items: center;
+	align-items: center;
+}
+.box { width: 76px; min-width: 0; text-align: center; }
+.box img { display: block; width: 60px; height: 45px; margin: 3px auto; }
+.label { margin: 3px 0; font-size: 11px; line-height: 14px; text-transform: uppercase; color: #999; }
+#score_txt, #level_txt { font-size: 22px; line-height: 45px; }
+.column #score_txt, .column #level_txt { line-height: 1.4; }
 #burger {
 	-webkit-flex: none;
 	flex: none;
-	width: 44px;
-	height: 44px;
+	width: 48px;
+	height: 48px;
 	padding: 0;
 	font-size: 22px;
-	line-height: 44px;
+	line-height: 48px;
 	color: #999;
 	background: none;
 	border: 0;
 	cursor: pointer;
 }
-
-/* Landscape: the info in a column on the right */
-@media (orientation: landscape) {
-	#game { -webkit-flex-direction: row; flex-direction: row; }
-	#hud {
-		-webkit-flex-direction: column;
-		flex-direction: column;
-		-webkit-align-items: center;
-		align-items: center;
-	}
-	#score_txt, #level_txt { line-height: 1.6; }
-}
+.row #burger { margin-top: 12px; }
 
 /* Panels: start screen and menu */
 #interface, #menu {
@@ -147,7 +144,6 @@ h1 { margin: 0 0 12px; font-size: 28px; }
 	.option button { height: 34px; }
 	.option span { line-height: 34px; }
 	#menu .help { margin-top: 5px; }
-	#hud { padding: 2px; }
-	.box img { width: 48px; height: 36px; margin: 2px auto; }
-	#score_txt, #level_txt { font-size: 18px; line-height: 1.3; }
+	.column .box img { width: 48px; height: 36px; margin: 2px auto; }
+	.column #score_txt, .column #level_txt { font-size: 18px; line-height: 1.3; }
 }

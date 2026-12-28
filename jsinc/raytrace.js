@@ -17,9 +17,9 @@ const D = window.GameCellsZ;
 const UP = 6;
 const LAYERS = D + UP;
 
-// Same view as the classic graphics: 5 cells and a margin of 10%, eye at 1000/144 cells
-const VIEW_HALF = N / 2 / 0.8;
-const EYE = 1000 / (900 * 0.8 / N);
+// Same view as the classic graphics: cells of 144 in a square of VIEW_SIZE, eye at 1000
+const VIEW_HALF = window.VIEW_SIZE / 2 / 144;
+const EYE = 1000 / 144;
 
 // From the lightest to the best. scale: real pixels for each page pixel, at most;
 // bounce: 1 real reflections, 0 only of the studio, -1 also no shadow of the piece
@@ -48,7 +48,7 @@ const float IOR = 1.22;
 const vec3 AMBER = vec3(1., .78, .22);
 const vec3 LIGHT = vec3(1.2, .9, -7.5);
 
-uniform vec2 uRes, uView;
+uniform vec2 uRes, uView, uCenter;
 uniform float uPixel;				// size of a pixel, one cell away from the eye
 uniform vec3 uEye;
 uniform mat3 uToField;
@@ -287,7 +287,7 @@ vec3 look(vec3 ro, vec3 rd, Hit h, float dist) {
 }
 
 vec3 pixel(vec2 xy) {
-	vec2 s = (xy / uRes * 2. - 1.) * uView;
+	vec2 s = (xy / uRes * 2. - 1.) * uView - uCenter;
 	vec3 ro = uEye, rd = uToField * normalize(vec3(s.x, -s.y, ${EYE.toFixed(5)}));
 	Hit h = march(ro, rd);
 	vec3 c;
@@ -453,17 +453,16 @@ class RayTracer {
 	}
 
 	resize() {
-		const box = document.getElementById("container"), gl = this.gl;
-		const w = box.clientWidth || 1, h = box.clientHeight || 1, density = window.devicePixelRatio || 1;
+		const gl = this.gl, view = window.ViewLayout(), { w, h, side } = view, density = window.devicePixelRatio || 1;
 		const level = QUALITY[this.quality], scale = Math.min(density, level.scale);
 		this.canvas.width = Math.round(w * scale);
 		this.canvas.height = Math.round(h * scale);
 		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-		const short = Math.min(w, h), at = this.at;
+		const at = this.at, cells = 2 * VIEW_HALF / side;	// in a page pixel
 		gl.uniform2f(at.uRes, this.canvas.width, this.canvas.height);
-		// The short side always shows the same part of the scene
-		gl.uniform2f(at.uView, VIEW_HALF * w / short, VIEW_HALF * h / short);
-		gl.uniform1f(at.uPixel, 2 * VIEW_HALF / (short * scale) / EYE);
+		gl.uniform2f(at.uView, cells * w / 2, cells * h / 2);
+		gl.uniform2f(at.uCenter, cells * (view.x - w / 2), cells * (h / 2 - view.y));
+		gl.uniform1f(at.uPixel, cells / scale / EYE);
 		// Screens with big pixels need more samples for smooth edges
 		gl.uniform1i(at.uSamples, level.smooth && density < 1.5 ? 4 : 1);
 		gl.uniform1i(at.uBounce, level.bounce);

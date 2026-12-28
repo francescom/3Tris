@@ -300,8 +300,8 @@ var CountFrames=0;
 
 // Sizes for the classic engine and for the touches
 function GameLayout() {
-	GameBorder=Math.round(Math.min(MaxW,MaxH)*.1);
-	GameWidth=Math.min(MaxW,MaxH)-GameBorder*2;
+	GameBorder=19;		// room for the frame
+	GameWidth=VIEW_SIZE-GameBorder*2;
 	GameBorderX=(MaxW-GameWidth)/2;
 	GameBorderY=(MaxH-GameWidth)/2;
 	
@@ -310,9 +310,6 @@ function GameLayout() {
 	
 	GameCellWidth=GameWidth/GameCellsXY;
 	GameXYStep=1;
-	
-	OriginX=MaxW/2;
-	OriginY=MaxH/2;
 }
 
 // A step of the game. It does not draw: see classic.js and raytrace.js
