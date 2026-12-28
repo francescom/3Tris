@@ -13,6 +13,8 @@ var canvas=false;
 var ctx=false;
 var MaxW = 0;
 var MaxH = 0;
+var VIEW_SIZE = 900;
+var ViewScale = 1;
 var BlendToColor = '0,0,0';
 var BlendAmount = 100;
 var BlendStopOn = 0;
@@ -296,10 +298,19 @@ function MyCanvasEventResize() {
 	if(MyCanvasEventPrevOnresize != undefined) MyCanvasEventPrevOnresize();
 
 	var container = document.getElementById('container'); 
-	canvas.width=container.clientWidth;
-	canvas.height=container.clientHeight;
-	MaxW = canvas.clientWidth;
-	MaxH = canvas.clientHeight;
+	var W = container.clientWidth || 1;
+	var H = container.clientHeight || 1;
+	// The game always draws on a view whose short side is VIEW_SIZE, then scaled to
+	// the screen: the perspective is the same everywhere, and the well never gets cut
+	ViewScale=Math.min(W,H)/VIEW_SIZE;
+	MaxW = W/ViewScale;
+	MaxH = H/ViewScale;
+	// Sharp on high density screens
+	var Density=Math.min(window.devicePixelRatio || 1,2);
+	canvas.width=Math.round(W*Density);
+	canvas.height=Math.round(H*Density);
+	ctx.setTransform(Density*ViewScale,0,0,Density*ViewScale,0,0);
+	ctx.lineWidth=1/ViewScale;
 	// MyCanvasEventIdleLoop();
 	
 	GameResized();
@@ -347,8 +358,7 @@ var globalSound=false;
 
 function PlaySoundUnique(Nme) {
 	if(globalSound) StopSound(globalSound);
-	var Snd = document.getElementById(Nme);
-	if(Snd) Snd.play();
+	PlaySound(Nme);
 	globalSound=Nme;
 }
 

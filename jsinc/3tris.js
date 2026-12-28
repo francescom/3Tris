@@ -305,6 +305,7 @@ function GameDrawFrame() {
 ///
 //
 	
+	GameBorder=Math.round(Math.min(MaxW,MaxH)*.1);
 	GameWidth=Math.min(MaxW,MaxH)-GameBorder*2;
 	GameBorderX=(MaxW-GameWidth)/2;
 	GameBorderY=(MaxH-GameWidth)/2;
@@ -394,7 +395,7 @@ function GameDrawFrame() {
 			render3DFrame(ctx);
 			
 			if(DONT_MOVE_CAMERA) {
-				ImageData=ctx.getImageData(0, 0, MaxW, MaxH);
+				ImageData=ctx.getImageData(0, 0, canvas.width, canvas.height);
 				// ImageData.data=Array(ImageData.data).slice(0);
 				// OffscreenCanvas.src=canvas.toDataURL();
 				// OffscreenCtx.putImageData(ImageData, 0, 0);

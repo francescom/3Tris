@@ -1,113 +1,57 @@
 <!DOCTYPE html>
-<html manifest="manifest.php?finalname=makeitendin.manifest"><head><title>3Tris HTML5 Game</title>
-<meta http-equiv="X-UA-Compatible" content="IE=edge">
-<link rel="image_src" href="http://www.pangoo.it/3tris/apple-touch-icon.png" />
-<meta name="viewport" content="width=device-width; initial-scale=1.0; maximum-scale=1.0; user-scalable=0;" />
-<meta name="apple-touch-fullscreen" content="YES" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta property="og:image" content="img/share-image.jpg" />
-<link rel="image_src" href="img/share-image.jpg" />
-<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
-<style type="text/css">
-	body {margin:0;padding:0; background:#000; color:#fff}
-	
-	
-	
-	#interface {
-		font-family: Arial,Helvetica,sans-serif,sans;
-		position: absolute;
-		top: 0%;
-		left: 0%;
-		right: 0%;
-		bottom: 0%;
-	}
-	.credit_link {color: #aaa;}
-	#intf_start {
-		border: 1px solid #555;
-		background: #222;
-/*		background: rgba(255, 255, 255, 0.1); */
-		opacity:0.8; filter:alpha(opacity=80);
-		position: absolute;
-		top: 30%;
-		left: 50%;
-		width: 252px;
-		margin: -100px 0 0 -142px;
-		padding: 16px;
-		-webkit-border-radius:12px;
-		-moz-border-radius:12px;
-		border-radius:12px;
-	}
-	.startbutton1,.startbutton2 {
-		text-decoration: none;
-		padding: 10px 0 10px 0;
-		color: #999;
-		text-align:center;
-		display: block;
-		border: 1px solid grey;
-		bottom: 10%;
-		left: 50%;
-		width: 220px;
-		margin: 15px;
-		-webkit-border-radius:25px;
-		-moz-border-radius:25px;
-		border-radius:25px;
-		background:#444;
-	}
-	.startbutton1:hover,.startbutton2:hover {
-		background:#555;
-	}	
-	#starttext {
-		font-size: 60%;
-		margin: 12px;
-	}
+<html lang="en"><head><meta charset="utf-8"><title>3Tris HTML5 Game</title>
+<meta name="description" content="3Tris is a 3D Tetris like game: play it in your browser, on phone, tablet or computer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="3Tris">
+<meta property="og:image" content="https://www.pangoo.it/3tris/img/share-image.jpg">
+<link rel="icon" href="3TrisIcon128.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/3tris.css">
+</head><body>
 
-	#logo {
-		position: absolute;
-		top: 99%;
-		left: 99%;
-		margin-left: -94px;
-		margin-top: -48px;
-		position:absolute;
-		width: 92px;
-		height:46px;
-    	z-index: -100;
-    }
-
-
-</style>
-
-</head><body><div id="container"><canvas id="canvas" width="300" height="300"></canvas></div>
-<div id="interface">
-	<div id="intf_start">
-		<div id="starttext">PLEASE CHOOSE THE RIGHT VERSION OF THE GAME</div>
-		<div id="starttext">REQUIRES AN HTML5 CAPABLE BROWSER (DON'T TRY IT ON EXPLORER LESS THAN 9.0)</div>
-		<div id="starttext">THIS GAME IS &copy; <a class="credit_link" href="http://pangoo.it/?ln=b">PANGOO DESIGN</a>. SOURCE CODE IS FREE TO USE BY ANYONE.</div>
-
-		<a class="startbutton1" href="fast.html">FAST PC / NOTEBOOK</a>
-		<a class="startbutton2" href="slow.html">SLOW PC / NETBOOK</a>
-		<a class="startbutton1" href="ipad.html">TABLET</a>
-		<a class="startbutton2" href="iphone.html">PHONE</a>
+<div id="game">
+	<div id="container"><canvas id="canvas"></canvas></div>
+	<div id="hud">
+		<div class="box"><div class="label">Score</div><div id="score_txt">0</div></div>
+		<div class="box"><div class="label">Level</div><div id="level_txt">1</div></div>
+		<div class="box"><div class="label">Current</div><img id="curr_img" src="3d/3tris_1.gif" alt=""></div>
+		<div class="box"><div class="label">Next</div><img id="next_img" src="3d/3tris_0.gif" alt=""></div>
 	</div>
-
-	<div id="intf_end"></div>
-	<div id="intf_hi"></div>
 </div>
 
-<div id="logo"><a href="http://pangoo.it/" target="_blank"><img src="img/pangoo_black.gif" border="0" /></a></div>
+<div id="interface">
+	<div id="intf_start">
+		<h1>3Tris</h1>
+		<div class="help help_keys"><b>Arrow keys</b> move the piece<br><b>A S D</b> rotate it<br><b>Space</b> drops it</div>
+		<div class="help help_touch"><b>One finger</b> moves the piece<br><b>Two fingers</b> rotate it: drag or twist<br><b>Three fingers</b> tap to drop it</div>
+		<div id="scoretext">Last score: 0<br>High score: 0</div>
+		<button id="startbutton" type="button">START</button>
+		<a id="logo" href="https://www.pangoo.it/" target="_blank" rel="noopener"><img src="img/pangoo_black.gif" alt="Pangoo Design"></a>
+	</div>
+</div>
 
-
-
-<audio id="wall_sound" autobuffer autoplay>
-  <source src="media/3tris_wall.ogg" />
-  <source src="media/3tris_wall.mp3" />
+<audio id="wall_sound" preload="auto">
+	<source src="media/3tris_wall.ogg"><source src="media/3tris_wall.mp3">
+</audio>
+<audio id="piece_sound" preload="auto">
+	<source src="media/3tris_pce.ogg"><source src="media/3tris_pce.mp3">
+</audio>
+<audio id="main_loop_sound" preload="none" loop>
+	<source src="media/3tris_main_loop.ogg"><source src="media/3tris_main_loop.mp3">
+</audio>
+<audio id="bad_music_sound" preload="none">
+	<source src="media/music_loop2.ogg"><source src="media/music_loop2.mp3">
 </audio>
 
-
-<audio id="main_loop_sound" autobuffer loop autoplay>
-  <source src="media/3tris_main_loop.ogg" />
-  <source src="media/3tris_main_loop.mp3" />
-</audio>
-
-
+<script src="jsinc/colors.js"></script>
+<script src="jsinc/js_3d_engine.js"></script>
+<script src="jsinc/3tris.js"></script>
+<script src="jsinc/3tris_draw.js"></script>
+<script src="jsinc/basic_canvas_events.js"></script>
+<script src="jsinc/interface.js"></script>
+<script src="jsinc/scoresaver.js"></script>
 </body></html>

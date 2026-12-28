@@ -1,13 +1,11 @@
 3Tris is a 3D Tetris like game in HTML5 (HTML+Javascript)
 
-Compatible with iPhone iPod iPad IE9 FireFox Chrome Safari
+One responsive page for phones, tablets and computers. No dependencies, no build: open `index.html`.
 
-Untested on Android yet (please help)
+- Keyboard: arrow keys move the piece, A S D rotate it, space drops it
+- Touch: one finger moves the piece, two fingers rotate it (drag or twist), a tap with three fingers drops it
 
-There is one visualization bug in the function that calculates poligon distance from viewer I can't seem to fix..
-(help welcome)
-
-You can play it online at http://pangoo.it/3tris
+You can play it online at https://www.pangoo.it/3tris/
 
 ---
 

@@ -1,0 +1,87 @@
+* { box-sizing: border-box; }
+
+html, body {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+	overscroll-behavior: none;
+	background: #000;
+	color: #fff;
+	font-family: Arial, Helvetica, sans-serif;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* Portrait: the well on top, the info in a row below */
+#game {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+	touch-action: none;
+}
+#container { position: relative; flex: 1; min-width: 0; min-height: 0; }
+#canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+#hud { display: flex; justify-content: space-evenly; padding: 8px; }
+.box { width: 84px; text-align: center; }
+.box img { display: block; width: 64px; height: 64px; margin: 0 auto; object-fit: contain; }
+.label { margin: 3px; font-size: 11px; text-transform: uppercase; color: #999; }
+#score_txt, #level_txt { font-size: 24px; line-height: 64px; }
+
+/* Landscape: the info in a column on the right */
+@media (orientation: landscape) {
+	#game { flex-direction: row; }
+	#hud { flex-direction: column; }
+	.box img { width: min(80px, 14vh); height: min(80px, 14vh); }
+	#score_txt, #level_txt { line-height: 1.6; }
+}
+
+#interface {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	overflow: auto;
+	padding: 12px;
+}
+#interface.hidden { display: none; }
+#intf_start {
+	width: 300px;
+	max-width: 100%;
+	margin: auto;
+	padding: 16px;
+	text-align: center;
+	background: rgba(34, 34, 34, .9);
+	border: 1px solid #555;
+	border-radius: 12px;
+}
+h1 { margin: 0 0 12px; font-size: 28px; }
+.help { margin-bottom: 12px; font-size: 14px; line-height: 1.5; color: #bbb; }
+.help b { color: #fff; }
+.help_touch { display: none; }
+@media (any-pointer: coarse) { .help_touch { display: block; } }
+@media (any-pointer: coarse) and (not (any-pointer: fine)) { .help_keys { display: none; } }
+#scoretext { margin-bottom: 12px; font-size: 14px; line-height: 1.5; }
+#startbutton {
+	width: 160px;
+	padding: 12px 0;
+	font: inherit;
+	color: #fff;
+	background: #444;
+	border: 1px solid #888;
+	border-radius: 25px;
+	cursor: pointer;
+}
+#startbutton:hover { background: #555; }
+#logo { display: block; margin-top: 12px; }
+
+/* Low screens, such as a phone on its side */
+@media (max-height: 380px) {
+	#intf_start { width: 480px; padding: 10px; }
+	h1 { margin-bottom: 4px; font-size: 20px; }
+	.help, #scoretext { margin-bottom: 6px; font-size: 13px; line-height: 1.3; }
+	#logo { display: none; }
+}
