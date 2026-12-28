@@ -2,17 +2,47 @@
 //////////////////////////////
 /////////////
 ///////         PAGE INTERFACE
-///				Start screen, sounds, pause, touch gestures
+///				Options, sounds, start screen, menu, touch gestures, graphics.
+///				Written for old browsers too: only raytrace.js needs a recent one
 //
 //
 
 SLOW=false;
 DONT_MOVE_CAMERA=false;
 
+function El(Id) { return document.getElementById(Id); }
+
+
+///////         OPTIONS, remembered by the browser
+
+var Options={music:"on",effects:"on",landing:"on",graphics:"ray"};
+
+function LoadOptions() {
+	for(var k in Options) try {
+		var v=localStorage.getItem(k+"_3tris");
+		if(v) Options[k]=v;
+	} catch(err) { }
+	if(Options.graphics!="classic") Options.graphics="ray";
+	SHOW_LANDING=(Options.landing=="on");
+}
+
+function SetOption(k,v) {
+	Options[k]=v;
+	try { localStorage.setItem(k+"_3tris",v); } catch(err) { }
+	SHOW_LANDING=(Options.landing=="on");
+}
+
+LoadOptions();
+
+
+///////         SOUNDS
+
+function IsMusic(Nme) { return Nme=="main_loop_sound" || Nme=="bad_music_sound"; }
 
 function PlaySound(Nme) {
 	var Snd = document.getElementById(Nme);
-	if(!Snd) return;
+	if(!Snd || !Snd.play) return;
+	if(Options[IsMusic(Nme)?"music":"effects"]!="on") return;
 	var Started = Snd.play();
 	// The browser may refuse or interrupt a sound: the game goes on without it
 	if(Started && Started["catch"]) Started["catch"](function() {});
@@ -20,7 +50,7 @@ function PlaySound(Nme) {
 
 function RestartSound(Nme) {
 	var Snd = document.getElementById(Nme);
-	if(Snd) Snd.currentTime=0;
+	try { Snd.currentTime=0; } catch(err) { }	// not loaded yet, on old browsers
 	PlaySound(Nme);
 }
 
@@ -28,10 +58,10 @@ function RestartSound(Nme) {
 // single sound: START plays them all muted, so that the game can use them later
 function UnlockSound(Nme) {
 	var Snd = document.getElementById(Nme);
-	if(!Snd) return;
+	if(!Snd || !Snd.play) return;
 	function Ready() {
 		Snd.pause();
-		Snd.currentTime=0;
+		try { Snd.currentTime=0; } catch(err) { }
 		Snd.muted=false;
 	}
 	Snd.muted=true;
@@ -58,8 +88,11 @@ var SoundsUnlocked=false;
 ///////         START SCREEN
 
 function StartButton() {
-	document.getElementById("interface").className="hidden";
-	document.getElementById("startbutton").blur();
+	// Restarted from the menu: the score of the interrupted game counts
+	if(GAME_IN_PLAY && GameScore>0) MyScoreSaverSaveScore(GameScore);
+	ShowMenu(false);
+	El("interface").className="hidden";
+	El("startbutton").blur();
 	GameKeyIsDown=[];
 	GameInit();
 	StopSound("bad_music_sound");
@@ -74,42 +107,98 @@ function StartButton() {
 }
 
 function ResetIntfToStart() {
-	document.getElementById("interface").className="";
+	El("interface").className="";
 }
 
 function WriteScores(s,max) {
-	document.getElementById("scoretext").innerHTML="Last score: "+Number(s)+"<br>High score: "+Number(max);
+	El("scoretext").innerHTML="Last score: "+Number(s)+"<br>High score: "+Number(max);
 }
 
-document.getElementById("startbutton").addEventListener("click",StartButton);
+El("startbutton").addEventListener("click",StartButton,false);
 
 
-///////         PAUSE WHEN THE PAGE IS HIDDEN
+///////         MENU: during a game it is also the pause
 
-var PausedByPage=false;
+var MenuIsOpen=false;
+var TimeToFall=0;
 
-document.addEventListener("visibilitychange",function() {
-	if(document.hidden) {
-		if(GAME_HALTED) {
-			StopSound("bad_music_sound");
-			return;
-		}
-		PausedByPage=true;
+function ShowMenu(Show) {
+	MenuIsOpen=Show;
+	El("menu").className=Show?"":"hidden";
+	if(!Show) return;
+	El("menu_title").innerHTML=GAME_IN_PLAY?"Paused":"Menu";
+	El("menu_close").innerHTML=GAME_IN_PLAY?"RESUME":"CLOSE";
+	El("menu_restart").style.display=GAME_IN_PLAY?"":"none";
+	ShowOptions();
+}
+
+function OpenMenu() {
+	if(MenuIsOpen) return;
+	if(GAME_IN_PLAY) {
 		GAME_HALTED=true;
-		StopSound("main_loop_sound");
-	} else if(PausedByPage) {
-		PausedByPage=false;
-		GAME_HALTED=false;
-		GameKeyIsDown=[];
-		GameTickTimer=getTimer();
-		PlaySound("main_loop_sound");
+		// The piece must not gain time to fall by pausing
+		TimeToFall=getTimer()-GameTickTimer;
 	}
-});
+	StopSound("main_loop_sound");
+	StopSound("bad_music_sound");
+	ShowMenu(true);
+}
+
+function CloseMenu() {
+	if(!MenuIsOpen) return;
+	ShowMenu(false);
+	El("menu_close").blur();
+	if(!GAME_IN_PLAY) return;
+	GameKeyIsDown=[];
+	TouchFrom=null;
+	GameTickTimer=getTimer()-TimeToFall;
+	GAME_HALTED=false;
+	PlaySound("main_loop_sound");
+}
+
+function ShowOptions() {
+	var Buttons=El("menu").getElementsByTagName("button");
+	for(var i=0;i<Buttons.length;i++) {
+		var k=Buttons[i].getAttribute("data-option"),v=Buttons[i].getAttribute("data-value");
+		if(k) Buttons[i].className=(Options[k]==v)?"on":"";
+	}
+}
+
+El("burger").addEventListener("click",function() {
+	this.blur();
+	if(MenuIsOpen) CloseMenu();
+	else OpenMenu();
+},false);
+El("menu_close").addEventListener("click",CloseMenu,false);
+El("menu_restart").addEventListener("click",StartButton,false);
+El("menu").addEventListener("click",function(e) {
+	var k=e.target.getAttribute("data-option");
+	if(!k) return;
+	SetOption(k,e.target.getAttribute("data-value"));
+	if(k=="graphics") {
+		GraphicsNote("");
+		SetGraphics();
+	}
+	ShowOptions();
+	if(GameRenderer) GameRenderer.wake();
+},false);
+
+// Leaving the page pauses the game. RESUME is a touch, so the music can start again
+function PageLeft() {
+	StopSound("bad_music_sound");
+	if(GAME_IN_PLAY) OpenMenu();
+}
+document.addEventListener("visibilitychange",function() { if(document.hidden) PageLeft(); },false);
+window.addEventListener("pagehide",PageLeft,false);
 
 
 ///////         KEYBOARD: arrows and space must not scroll the page
 
 document.addEventListener("keydown",function(e) {
+	if(e.keyCode==27) {
+		if(MenuIsOpen) CloseMenu();
+		else OpenMenu();
+	}
 	if(!GAME_HALTED && (e.keyCode==32 || (e.keyCode>=37 && e.keyCode<=40))) e.preventDefault();
 });
 
@@ -125,7 +214,7 @@ function SaveTouches(Touches) {
 }
 
 function TouchStart(e) {
-	if(GAME_HALTED) return;
+	if(GAME_HALTED || e.target==El("burger")) return;
 	e.preventDefault();
 	SaveTouches(e.touches);
 	TouchMaxFingers=Math.max(TouchMaxFingers,e.touches.length);
@@ -134,13 +223,13 @@ function TouchStart(e) {
 
 function TouchEnd(e) {
 	if(e.touches.length==0) TouchMaxFingers=0;
-	if(GAME_HALTED) return;
+	if(GAME_HALTED || e.target==El("burger")) return;
 	e.preventDefault();
 	SaveTouches(e.touches);
 }
 
 function TouchMove(e) {
-	if(GAME_HALTED) return;
+	if(GAME_HALTED || e.target==El("burger")) return;
 	e.preventDefault();
 
 	var T=e.touches;
@@ -159,11 +248,9 @@ function TouchMove(e) {
 		if(Math.abs(dx)>Step) {
 			MoveShape(dx>0?1:-1,0);
 			TouchFrom[0].x=T[0].pageX;
-			GameDrawFrame();
 		} else if(Math.abs(dy)>Step) {
 			MoveShape(0,dy>0?1:-1);
 			TouchFrom[0].y=T[0].pageY;
-			GameDrawFrame();
 		}
 	} else if(T.length==2) {
 		var mx=(T[0].pageX-TouchFrom[0].x+T[1].pageX-TouchFrom[1].x)/2;
@@ -185,7 +272,6 @@ function TouchMove(e) {
 		if(Rotate) {
 			CheckOrRevert(Rotate(DupArray(GameShape)));
 			SaveTouches(T);
-			GameDrawFrame();
 		}
 	}
 }
@@ -198,75 +284,62 @@ document.addEventListener("touchcancel",TouchEnd,{passive:false});
 document.addEventListener("contextmenu",function(e) { if(!GAME_HALTED) e.preventDefault(); });
 
 
+// Show only the help that is useful here
+(function() {
+	var Touch=("ontouchstart" in window) || navigator.maxTouchPoints>0;
+	var Mouse=!Touch || (window.matchMedia && matchMedia("(any-pointer: fine)").matches);
+	document.body.className=(Touch?"touch ":"")+(Mouse?"keys":"");
+})();
+
+
 ///////         GRAPHICS: "classic" is the original engine, "ray" is ray tracing in WebGL
 ///				The classic one is always there, also while the other loads or if it fails
-
-var GRAPHICS_ID="graphics_3tris";
-var GraphicsFiles={ray:"./raytrace.js"};
-var GraphicsChoice="ray";
-try { GraphicsChoice=localStorage.getItem(GRAPHICS_ID) || GraphicsChoice; } catch(err) { }
-if(GraphicsChoice!="classic" && !GraphicsFiles[GraphicsChoice]) GraphicsChoice="ray";
-
-function ShowGraphicsChoice(Loading) {
-	var Box=document.getElementById("graphics");
-	var Buttons=Box.getElementsByTagName("button");
-	for(var i=0;i<Buttons.length;i++) {
-		Buttons[i].className=(Buttons[i].getAttribute("data-graphics")==GraphicsChoice)?"on":"";
-	}
-	Box.className=Loading?"loading":"";
-}
 
 function UseRenderer(R) {
 	if(GameRenderer && GameRenderer!=R) {
 		GameRenderer.stop();
-		GameRenderer.canvas.hidden=true;
+		GameRenderer.canvas.style.display="none";
 	}
 	GameRenderer=R;
-	GameClearedLayers=[];
-	document.getElementById("canvas").hidden=!!R;
-	if(R) {
-		R.canvas.hidden=false;
-		R.start();
-	}
-	HAS_CHANGED=true;
+	R.canvas.style.display="block";
+	R.start();
 }
 
 function GraphicsNote(Txt) {
-	document.getElementById("graphics_note").textContent=Txt;
+	El("graphics_note").innerHTML=Txt;
 }
 
 function GraphicsFailed(err) {
-	if(window.console) console.warn("3Tris: "+GraphicsChoice+" graphics not available, using the classic ones",err);
 	if(err=="too slow") {
 		GraphicsNote("Ray is too slow on this device: using Classic");
-		try { localStorage.setItem(GRAPHICS_ID,"classic"); } catch(e) { }
-	} else GraphicsNote("Ray is not available on this device");
-	GraphicsChoice="classic";
-	UseRenderer(null);
-	ShowGraphicsChoice();
+		SetOption("graphics","classic");
+	} else {
+		// Not saved: it may work next time
+		GraphicsNote("Ray is not available on this device");
+		Options.graphics="classic";
+		if(window.console && console.warn) console.warn("3Tris: ray graphics not available",err);
+	}
+	UseRenderer(Classic);
+	ShowOptions();
 }
 
-function SetGraphics(Name) {
-	GraphicsChoice=Name;
-	if(!GraphicsFiles[Name]) {
-		UseRenderer(null);
-		ShowGraphicsChoice();
+function SetGraphics() {
+	if(Options.graphics=="classic") {
+		UseRenderer(Classic);
 		return;
 	}
-	ShowGraphicsChoice(true);
-	import(GraphicsFiles[Name]).then(function(M) {
-		if(GraphicsChoice!=Name) return;
-		UseRenderer(M.getRenderer(GraphicsFailed));
-		ShowGraphicsChoice();
-	})["catch"](GraphicsFailed);
+	try {
+		if(!window.WebGL2RenderingContext) throw "no WebGL 2";
+		var Link=document.createElement("a");
+		Link.href="jsinc/raytrace.js";
+		// Old browsers cannot even read the word import: so it is hidden in a string
+		new Function("url","return import(url)")(Link.href).then(function(M) {
+			if(Options.graphics=="ray") UseRenderer(M.getRenderer(GraphicsFailed));
+		}).then(null,GraphicsFailed);
+	} catch(err) {
+		GraphicsFailed(err);
+	}
 }
 
-document.getElementById("graphics").addEventListener("click",function(e) {
-	var Name=e.target.getAttribute("data-graphics");
-	if(!Name) return;
-	try { localStorage.setItem(GRAPHICS_ID,Name); } catch(err) { }
-	GraphicsNote("");
-	SetGraphics(Name);
-});
-
-SetGraphics(GraphicsChoice);
+UseRenderer(Classic);
+SetGraphics();

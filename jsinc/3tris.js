@@ -42,9 +42,8 @@ var GameCellsZ=8;
 var GameCellWidth=0;
 
 
-var GAME_HALTED=true;
-var HAS_MOVED=true;
-var HAS_CHANGED=true;
+var GAME_HALTED=true;		// also when paused
+var GAME_IN_PLAY=false;		// from START to game over
 var DROP_DOWN=false;
 
 var SMALL_SCREEN=false;
@@ -60,9 +59,7 @@ var GameRotations=[];		// rotations of the current piece: [axis,direction]
 var GameClearedLayers=[];	// layers just completed, emptied by the renderer
 var LastRotation=null;
 
-var ImageData;
-// var OffscreenCanvas;
-// var OffscreenCtx;
+var SHOW_LANDING=true;		// option: where the piece would land
 
 var Shapes=[
 
@@ -142,7 +139,7 @@ var CopyOffset=0;
 		if(IsFull) {
 			if(CopyOffset==0) PlaySound("wall_sound");
 			CopyOffset++;
-			if(GameRenderer) GameClearedLayers.push(i);
+			GameClearedLayers.push(i);
 		}
 	}
 	if(CopyOffset>0) {
@@ -187,7 +184,8 @@ function IncScore(Pts) {
 }
 
 function IncLines(n) {
-	IncScore(n*25);
+	// A small prize for more layers together: nice, but not worth waiting for
+	IncScore(n*25+(n-1)*10);
 	GameLines+=n;
 	if(GameLevel<GameLines/10 && GameLevel<10) UpdateLevel(++GameLevel);
 }
@@ -279,8 +277,6 @@ function ResetAll() {
 	NextShapeId=-1;
 
 	GAME_HALTED=true;
-	HAS_MOVED=true;
-	HAS_CHANGED=true;
 	DROP_DOWN=false;
 }
 
@@ -291,9 +287,8 @@ function GameInit() {
 	BuildGrid(GameCellsXY,GameCellsZ);
 		
 	NewShape();
+	GAME_IN_PLAY=true;
 	GAME_HALTED=false;
-	// OffscreenCanvas=document.createElement('canvas');
-	// OffscreenCtx=OffscreenCanvas.getContext('2d');
 
 }
 
@@ -303,54 +298,35 @@ var CountFrames=0;
 
 
 
-function GameDrawFrame() {
-	
-	if(GAME_HALTED) return;
-	//ctx.clearRect(0,0,MaxW,MaxH); 
-	// GameCellsZ=7+Math.floor(3*Math.random());
-
-
-/////////////
-///////         FRAME INITIALIZATION STUFF
-///
-//
-	
+// Sizes for the classic engine and for the touches
+function GameLayout() {
 	GameBorder=Math.round(Math.min(MaxW,MaxH)*.1);
 	GameWidth=Math.min(MaxW,MaxH)-GameBorder*2;
 	GameBorderX=(MaxW-GameWidth)/2;
 	GameBorderY=(MaxH-GameWidth)/2;
 	
-	GameLeft=-Math.floor(GameCellsXY/2);;
-	GameTop=-Math.floor(GameCellsXY/2);;
+	GameLeft=-Math.floor(GameCellsXY/2);
+	GameTop=-Math.floor(GameCellsXY/2);
 	
 	GameCellWidth=GameWidth/GameCellsXY;
 	GameXYStep=1;
 	
 	OriginX=MaxW/2;
 	OriginY=MaxH/2;
-	
+}
+
+// A step of the game. It does not draw: see classic.js and raytrace.js
+function GameDrawFrame() {
 	
 	if(GAME_HALTED) return;
-	
 
-	
+
+	GameLayout();
+
 	if(!DONT_MOVE_CAMERA) {
-	
 		FieldRotationX+=((GameY+GameTop)/6.0-FieldRotationX)/32.0;
 		FieldRotationY+=((GameX+GameLeft)/6.0-FieldRotationY)/32.0;
-		// RotationCenterY=-FieldRotationX*2;
-		// RotationCenterX=-FieldRotationY*2;
-		// RotationCenterZ=-200-(FieldRotationX*FieldRotationX+FieldRotationY*FieldRotationY)*400;
-		
-		// OffsetX=Math.floor(5*Math.random());
-		// OffsetY=Math.floor(5*Math.random());
-		// OffsetZ=Math.floor(10*Math.random());
-	 	HAS_CHANGED=true;
-	 	
 	}
-	
-	var OffX,OffY;
-	var MaxX=MaxW-20,MaxY=MaxH-20;
 	
 	
 	
@@ -376,62 +352,17 @@ function GameDrawFrame() {
 			}
 			FrezeShape(GameX,GameY,GameZ,GameShape);
 			PlaySound("piece_sound");
-			HAS_CHANGED=true;
 			CleanGrid();
 			NewShape();
 			ResetKey("space");
 			DROP_DOWN=false;
 		}
-		HAS_MOVED=true;
 		
 	}
 	
 
 	
-	// Another renderer (see raytrace.js) draws by itself, reading the game state
-	if(!GameRenderer) ClassicDraw();
-
 	CountFrames++;
-	HAS_MOVED=false;
-	HAS_CHANGED=false;
-}
-
-// The original 3Tris graphics, made with js_3d_engine.js
-function ClassicDraw() {
-	if(HAS_MOVED || HAS_CHANGED || !DONT_MOVE_CAMERA) {
-		
-		if(HAS_CHANGED || !DONT_MOVE_CAMERA) {
-			ctx.fillStyle = 'rgb(0,0,0)'; 
-			
-			ctx.fillRect(0,0,MaxW,MaxH);
-			var Shape=Math.floor(5*Math.random());
-			ctx.strokeStyle = 'rgba(255,255,255,.5)';
-			
-			new3DFrame(ctx);
-			
-			DrawBack(GameWidth,GameCellsZ*GameCellWidth,GameCellsXY,GameCellsZ,FieldRotationY,FieldRotationX);
-			DrawGrid();
-		
-			render3DFrame(ctx);
-			
-			if(DONT_MOVE_CAMERA) {
-				ImageData=ctx.getImageData(0, 0, canvas.width, canvas.height);
-				// ImageData.data=Array(ImageData.data).slice(0);
-				// OffscreenCanvas.src=canvas.toDataURL();
-				// OffscreenCtx.putImageData(ImageData, 0, 0);
-				// ImageData=OffscreenCtx.getImageData(0, 0, MaxW, MaxH);
-			}
-			DrawShape(GameX,GameY,GameZ,GameShape);
-			render3DFrame(ctx);
-		} else {
-			// ctx.drawImage(OffscreenCanvas, 0, 0);
-			ctx.putImageData(ImageData, 0, 0);
-
-			new3DFrame(ctx);
-			DrawShape(GameX,GameY,GameZ,GameShape);
-			render3DFrame(ctx);
-		}
-	}
 }
 
 function DropDown() {
@@ -440,19 +371,14 @@ function DropDown() {
 }
 
 function GameResized() {
-	if(GAME_HALTED) return;
-	HAS_MOVED=true;
-	// OffscreenCanvas=new Image(MaxW,MaxH);
-	// OffscreenCanvas=document.createElement('canvas');
-    // OffscreenCanvas.width=MaxW;
-    // OffscreenCanvas.height=MaxH
-
-	GameDrawFrame();
+	GameLayout();
+	if(GameRenderer) GameRenderer.wake();
 }
 
 function GameOver() {
 	// alert("Game Over!");
 	GAME_HALTED=true;
+	GAME_IN_PLAY=false;
 	ResetIntfToStart();
 	EndGame();
 	MyScoreSaverSaveScore(GameScore);
@@ -473,7 +399,6 @@ function CheckOrRevert(aShape) {
 			GameX+=Kicks[i][0];
 			GameY+=Kicks[i][1];
 			GameRotations.push(LastRotation);
-			HAS_MOVED=true;
 			return;
 		}
 	}
@@ -492,7 +417,6 @@ function MoveShape(dx,dy) {
 	if(!IsShapeFree(GameX+dx,GameY+dy,GameZ,GameShape)) {
 		return;
 	}
-	HAS_MOVED=true;
 	GameX+=dx;
 	GameY+=dy;
 }

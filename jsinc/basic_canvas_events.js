@@ -16,7 +16,7 @@ var MaxH = 0;
 var VIEW_SIZE = 900;
 var ViewScale = 1;
 var BlendToColor = '0,0,0';
-var BlendAmount = 100;
+var BlendAmount = 0;
 var BlendStopOn = 0;
 var BlendStep = -5;
 var startTimeOfAll = new Date().getTime();
@@ -307,7 +307,7 @@ function MyCanvasEventResize() {
 	MaxW = W/ViewScale;
 	MaxH = H/ViewScale;
 	// Sharp on high density screens
-	var Density=Math.min(window.devicePixelRatio || 1,2);
+	var Density=Classic.light?1:Math.min(window.devicePixelRatio || 1,2);
 	canvas.width=Math.round(W*Density);
 	canvas.height=Math.round(H*Density);
 	ctx.setTransform(Density*ViewScale,0,0,Density*ViewScale,0,0);

@@ -16,6 +16,7 @@
 <div id="game">
 	<div id="container"><canvas id="canvas"></canvas></div>
 	<div id="hud">
+		<button id="burger" type="button" aria-label="Menu">&#9776;</button>
 		<div class="box"><div class="label">Score</div><div id="score_txt">0</div></div>
 		<div class="box"><div class="label">Level</div><div id="level_txt">1</div></div>
 		<div class="box"><div class="label">Current</div><img id="curr_img" src="3d/3tris_1.gif" alt=""></div>
@@ -24,18 +25,28 @@
 </div>
 
 <div id="interface">
-	<div id="intf_start">
+	<div class="panel">
 		<h1>3Tris</h1>
 		<div class="help help_keys"><b>Arrow keys</b> move the piece<br><b>A S D</b> rotate it<br><b>Space</b> drops it</div>
 		<div class="help help_touch"><b>One finger</b> moves the piece<br><b>Two fingers</b> rotate it: drag or twist<br><b>Three fingers</b> tap to drop it</div>
-		<div id="graphics">Graphics
-			<button type="button" data-graphics="classic">Classic</button>
-			<button type="button" data-graphics="ray">Ray</button>
-			<div id="graphics_note"></div>
-		</div>
 		<div id="scoretext">Last score: 0<br>High score: 0</div>
-		<button id="startbutton" type="button">START</button>
+		<button id="startbutton" class="main" type="button">START</button>
 		<a id="logo" href="https://www.pangoo.it/" target="_blank" rel="noopener"><img src="img/pangoo_black.gif" alt="Pangoo Design"></a>
+	</div>
+</div>
+
+<div id="menu" class="hidden">
+	<div class="panel">
+		<h1 id="menu_title">Menu</h1>
+		<button id="menu_close" class="main" type="button">CLOSE</button>
+		<button id="menu_restart" class="main" type="button">RESTART</button>
+		<div class="option"><span>Music</span><button type="button" data-option="music" data-value="on">On</button><button type="button" data-option="music" data-value="off">Off</button></div>
+		<div class="option"><span>Effects</span><button type="button" data-option="effects" data-value="on">On</button><button type="button" data-option="effects" data-value="off">Off</button></div>
+		<div class="option"><span>Landing</span><button type="button" data-option="landing" data-value="on">On</button><button type="button" data-option="landing" data-value="off">Off</button></div>
+		<div class="option"><span>Graphics</span><button type="button" data-option="graphics" data-value="classic">Classic</button><button type="button" data-option="graphics" data-value="ray">Ray</button></div>
+		<div id="graphics_note"></div>
+		<div class="help help_keys"><b>Arrows</b> move, <b>A S D</b> rotate, <b>Space</b> drops</div>
+		<div class="help help_touch"><b>1 finger</b> moves, <b>2</b> rotate, <b>3</b> drop</div>
 	</div>
 </div>
 
@@ -56,6 +67,8 @@
 <script src="jsinc/js_3d_engine.js"></script>
 <script src="jsinc/3tris.js"></script>
 <script src="jsinc/3tris_draw.js"></script>
+<script src="jsinc/motion.js"></script>
+<script src="jsinc/classic.js"></script>
 <script src="jsinc/basic_canvas_events.js"></script>
 <script src="jsinc/interface.js"></script>
 <script src="jsinc/scoresaver.js"></script>

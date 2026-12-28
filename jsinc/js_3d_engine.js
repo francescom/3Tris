@@ -382,21 +382,11 @@ function ZAveragerPoints(Pts) {
 }
 
 function ZSortPolys() {
-	var FrameSortedPolys=[];
-	var Grab;
-	var Swap;
 	for(var i=0;i<FramePolys.length;i++) {
-		Grab=FramePolys[i];
-		for(var j=0;j<FrameSortedPolys.length;j++) {
-			if(ZOrder(FrameSortedPolys[j])<ZOrder(FramePolys[i])) {
-				Swap=Grab;
-				Grab=FrameSortedPolys[j];
-				FrameSortedPolys[j]=Swap;
-			}
-		}
-		FrameSortedPolys[j]=Grab;
+		ZOrder(FramePolys[i]);
+		FramePolys[i].index=i;
 	}
-	FramePolys=FrameSortedPolys;
+	FramePolys.sort(function(a,b) { return b.zavg-a.zavg || a.index-b.index; });
 }
 
 

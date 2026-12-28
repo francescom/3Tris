@@ -10,16 +10,6 @@
 
 
 
-function DrawShape(x,y,z,Shape) {
-	var Fill='rgba(255,255,100,.05)';
-	// if(SLOW) Fill=false;
-	for(var i=0;i<Shape.length;i++) {
-		DrawCube(ctx,(GameLeft+x+Shape[i][0])*GameCellWidth,(GameTop+y+Shape[i][1])*GameCellWidth,(z+Shape[i][2])*GameCellWidth+.5*GameCellWidth,GameCellWidth,GameCellWidth,GameCellWidth,Fill,'rgba(255,255,0,.2)');
-	}
-}
-
-
-
 function FrezeShape(x,y,z,Shape) {
 	for(var i=0;i<Shape.length;i++) {
 		SetGrid(x+Shape[i][0],y+Shape[i][1],GameCellsZ-1-z-Shape[i][2],1);
@@ -193,27 +183,6 @@ function DrawBack(W,D,StepsW,StepsD,A1,A2) {
 //
 //
 
-
-
-function DrawGrid() {
-// var Stroke='rgba(0,0,0,.2)';
-// if(SLOW) Stroke=false;
-
-var C,C2;
-	for(var i=0;i<GameCellsZ+6;i++) {
-		C=ArrayColor2Canvas(Avg3Color([80,80,64],[32,64,128],[200,0,0],GameCellsZ-i,GameCellsZ),1);
-		C2=CanvasColorTint(C,-40);
-					
-		for(var j=0;j<GameCellsXY;j++) {
-			for(var k=0;k<GameCellsXY;k++) {
-				if(GetGrid(j,k,i)>0) {
-//					C=ArrayColor2Canvas(AvgColor([64,64,64],[255,0,0],GameCellsZ-i,GameCellsZ),1);
-					DrawCube(ctx,(GameLeft+j)*GameCellWidth,(GameTop+k)*GameCellWidth,(GameCellsZ-1-i)*GameCellWidth+.5*GameCellWidth,GameCellWidth,GameCellWidth,GameCellWidth,C,C2);
-				}
-			}
-		}
-	}
-}
 
 
 function AvgColor(C1,C2,a,t) {

@@ -371,39 +371,6 @@ void main() {
 }`;
 
 
-///////         SMALL MATH: quaternions are [x,y,z,w], matrices are by columns
-
-function qMul(a, b) {
-	return [
-		a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-		a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-		a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-		a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
-}
-
-function qTowards(a, b, k) {
-	const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1;
-	const q = a.map((v, i) => v + (b[i] * s - v) * k), l = Math.hypot(...q);
-	return q.map(v => v / l);
-}
-
-function qMatrix([x, y, z, w]) {
-	return [
-		1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w),
-		2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w),
-		2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)];
-}
-
-const transpose = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
-
-// The rotations of 3tris_draw.js, in game coordinates
-const TURN = { x: [1, 0, 0], y: [0, -1, 0], z: [0, 0, -1] };
-function turnQuaternion([axis, dir]) {
-	const s = Math.SQRT1_2 * dir;
-	return [...TURN[axis].map(v => v * s), Math.SQRT1_2];
-}
-
-
 ///////         RENDERER
 
 let renderer = null;
@@ -418,7 +385,7 @@ class RayTracer {
 		this.onFail = onFail;
 		this.canvas = document.createElement("canvas");
 		this.canvas.className = "view";
-		this.canvas.hidden = true;
+		this.canvas.style.display = "none";
 		const gl = this.gl = this.canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
 		if (!gl) throw new Error("WebGL 2 not available");
 		this.program = this.compile();
@@ -437,7 +404,6 @@ class RayTracer {
 			this.at[name.replace("[0]", "")] = gl.getUniformLocation(this.program, name);
 		}
 
-		this.tilt = [0, 0];
 		this.pieceCount = -1;
 		this.flash = new Float32Array(8);
 		this.quality = BEST;
@@ -450,10 +416,6 @@ class RayTracer {
 		this.frame = this.frame.bind(this);
 		this.resize = this.resize.bind(this);
 		this.setColors();
-		if (/[?&]fps\b/.test(location.search)) {
-			this.fps = document.getElementById("fps") || document.body.appendChild(document.createElement("div"));
-			this.fps.id = "fps";
-		}
 	}
 
 	compile() {
@@ -504,8 +466,13 @@ class RayTracer {
 		// Screens with big pixels need more samples for smooth edges
 		gl.uniform1i(at.uSamples, level.smooth && density < 1.5 ? 4 : 1);
 		gl.uniform1i(at.uBounce, level.bounce);
-		this.idle = 0;
+		this.wake();
 		this.restartMeter(-0.5);	// the first moments are not reliable
+	}
+
+	// Something changed while the game is stopped
+	wake() {
+		this.idle = 0;
 	}
 
 	restartMeter(time) {
@@ -522,7 +489,7 @@ class RayTracer {
 		this.meterFrames++;
 		if (this.meterTime < 1 || this.meterFrames < 5) return;
 		const time = this.meterTime, ms = time / this.meterFrames * 1000;
-		if (this.fps) this.fps.textContent = Math.round(1000 / ms) + " fps - quality " + this.quality + "/" + BEST;
+		window.ShowSpeed(Math.round(1000 / ms) + " fps - ray " + this.quality + "/" + BEST);
 		this.restartMeter(0);
 
 		if (ms > SLOW) {
@@ -585,10 +552,8 @@ class RayTracer {
 		this.draw(Math.min(Math.max(real, 0), 0.1));
 	}
 
-	updateCamera(dt) {
-		const k = 1 - Math.exp(-dt * 10), t = this.tilt, gl = this.gl;
-		t[0] += (window.FieldRotationX - t[0]) * k;
-		t[1] += (window.FieldRotationY - t[1]) * k;
+	updateCamera() {
+		const t = window.Motion.tilt, gl = this.gl;
 		const sx = Math.sin(t[0]), cx = Math.cos(t[0]), sy = Math.sin(t[1]), cy = Math.cos(t[1]);
 		// Inverse of rotateToCamera() in js_3d_engine.js
 		const m = [cy, 0, -sy, -sx * sy, cx, -sx * cy, cx * sy, sx, cx * cy];
@@ -606,58 +571,46 @@ class RayTracer {
 		this.gl.uniform1uiv(this.at.uLayer, bits);
 	}
 
-	updatePiece(dt) {
-		const w = window, gl = this.gl, at = this.at;
+	updatePiece() {
+		const w = window, m = w.Motion, gl = this.gl, at = this.at;
 		if (!w.GameShape) {
 			gl.uniform1f(at.uPieceScale, 0);
 			gl.uniform1f(at.uLandOn, 0);
 			return;
 		}
-		const to = [w.GameX + 0.5, w.GameY + 0.5, w.GameZ + 0.5], ease = 1 - Math.exp(-dt * 18);
-		if (this.pieceCount !== w.GamePieceCount) {
-			this.pieceCount = w.GamePieceCount;
-			this.turns = 0;
-			this.target = [0, 0, 0, 1];
-			this.turn = [0, 0, 0, 1];
-			this.position = to;
-			this.grow = 0.3;
-			this.cubes = w.Shapes[w.GameShapeId].map(c => c.slice());
-			gl.uniform3fv(at.uCube, this.cubes.flat());
+		if (this.pieceCount !== m.count) {
+			this.pieceCount = m.count;
+			gl.uniform3fv(at.uCube, m.cubes.flat());
 		}
-		while (this.turns < w.GameRotations.length) {
-			this.target = qMul(turnQuaternion(w.GameRotations[this.turns++]), this.target);
-		}
-		this.position = this.position.map((v, i) => v + (to[i] - v) * ease);
-		this.turn = qTowards(this.turn, this.target, ease);
-		this.grow = Math.min(1, this.grow + dt * 5);
-		gl.uniformMatrix3fv(at.uPieceInv, false, transpose(qMatrix(this.turn)));
-		gl.uniform3fv(at.uPiecePos, this.position);
+		// The matrix is by rows, WebGL wants columns: so this is already the inverse
+		gl.uniformMatrix3fv(at.uPieceInv, false, w.QuatMatrix(m.turn));
+		gl.uniform3fv(at.uPiecePos, m.position);
 		// A little smaller than its cells, so that it never touches walls and blocks
-		gl.uniform1f(at.uPieceScale, this.grow * 0.985);
+		gl.uniform1f(at.uPieceScale, m.grow * 0.985);
 
-		const z = w.LandingZ();
-		gl.uniform1f(at.uLandOn, z > w.GameZ && !w.GAME_HALTED ? 1 : 0);
-		gl.uniform3fv(at.uLand, w.GameShape.map(c => [w.GameX + c[0], w.GameY + c[1], z + c[2]]).flat());
+		const landing = w.LandingVisible();
+		gl.uniform1f(at.uLandOn, landing ? 1 : 0);
+		if (landing) {
+			const z = w.LandingZ();
+			gl.uniform3fv(at.uLand, w.GameShape.map(c => [w.GameX + c[0], w.GameY + c[1], z + c[2]]).flat());
+		}
 	}
 
-	updateFlash(dt) {
-		const f = this.flash;
-		for (let k = 0; k < 4; k++) f[k * 2 + 1] = Math.max(0, f[k * 2 + 1] - dt * 2);
-		for (const i of window.GameClearedLayers.splice(0)) {
-			for (let k = 0; k < 4; k++) if (f[k * 2 + 1] === 0) {
-				f[k * 2] = D - 1 - i;
-				f[k * 2 + 1] = 1;
-				break;
-			}
-		}
-		this.gl.uniform2fv(this.at.uFlash, f);
+	updateFlash() {
+		this.flash.fill(0);
+		window.Motion.flashes.slice(0, 4).forEach((f, k) => {
+			this.flash[k * 2] = f.z;
+			this.flash[k * 2 + 1] = f.power;
+		});
+		this.gl.uniform2fv(this.at.uFlash, this.flash);
 	}
 
 	draw(dt) {
-		this.updateCamera(dt);
+		window.MotionUpdate(dt);
+		this.updateCamera();
 		this.updateGrid();
-		this.updatePiece(dt);
-		this.updateFlash(dt);
+		this.updatePiece();
+		this.updateFlash();
 		this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
 	}
 }
