@@ -295,6 +295,7 @@ function DrawBlend() {
 var MyCanvasEventPrevOnresize = window.onResize;
 
 function MyCanvasEventResize() {
+	if(!ctx) return; // the page is not ready yet
 	if(MyCanvasEventPrevOnresize != undefined) MyCanvasEventPrevOnresize();
 
 	var container = document.getElementById('container'); 

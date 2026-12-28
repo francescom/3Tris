@@ -196,3 +196,77 @@ document.addEventListener("touchmove",TouchMove,{passive:false});
 document.addEventListener("touchend",TouchEnd,{passive:false});
 document.addEventListener("touchcancel",TouchEnd,{passive:false});
 document.addEventListener("contextmenu",function(e) { if(!GAME_HALTED) e.preventDefault(); });
+
+
+///////         GRAPHICS: "classic" is the original engine, "ray" is ray tracing in WebGL
+///				The classic one is always there, also while the other loads or if it fails
+
+var GRAPHICS_ID="graphics_3tris";
+var GraphicsFiles={ray:"./raytrace.js"};
+var GraphicsChoice="ray";
+try { GraphicsChoice=localStorage.getItem(GRAPHICS_ID) || GraphicsChoice; } catch(err) { }
+if(GraphicsChoice!="classic" && !GraphicsFiles[GraphicsChoice]) GraphicsChoice="ray";
+
+function ShowGraphicsChoice(Loading) {
+	var Box=document.getElementById("graphics");
+	var Buttons=Box.getElementsByTagName("button");
+	for(var i=0;i<Buttons.length;i++) {
+		Buttons[i].className=(Buttons[i].getAttribute("data-graphics")==GraphicsChoice)?"on":"";
+	}
+	Box.className=Loading?"loading":"";
+}
+
+function UseRenderer(R) {
+	if(GameRenderer && GameRenderer!=R) {
+		GameRenderer.stop();
+		GameRenderer.canvas.hidden=true;
+	}
+	GameRenderer=R;
+	GameClearedLayers=[];
+	document.getElementById("canvas").hidden=!!R;
+	if(R) {
+		R.canvas.hidden=false;
+		R.start();
+	}
+	HAS_CHANGED=true;
+}
+
+function GraphicsNote(Txt) {
+	document.getElementById("graphics_note").textContent=Txt;
+}
+
+function GraphicsFailed(err) {
+	if(window.console) console.warn("3Tris: "+GraphicsChoice+" graphics not available, using the classic ones",err);
+	if(err=="too slow") {
+		GraphicsNote("Ray is too slow on this device: using Classic");
+		try { localStorage.setItem(GRAPHICS_ID,"classic"); } catch(e) { }
+	} else GraphicsNote("Ray is not available on this device");
+	GraphicsChoice="classic";
+	UseRenderer(null);
+	ShowGraphicsChoice();
+}
+
+function SetGraphics(Name) {
+	GraphicsChoice=Name;
+	if(!GraphicsFiles[Name]) {
+		UseRenderer(null);
+		ShowGraphicsChoice();
+		return;
+	}
+	ShowGraphicsChoice(true);
+	import(GraphicsFiles[Name]).then(function(M) {
+		if(GraphicsChoice!=Name) return;
+		UseRenderer(M.getRenderer(GraphicsFailed));
+		ShowGraphicsChoice();
+	})["catch"](GraphicsFailed);
+}
+
+document.getElementById("graphics").addEventListener("click",function(e) {
+	var Name=e.target.getAttribute("data-graphics");
+	if(!Name) return;
+	try { localStorage.setItem(GRAPHICS_ID,Name); } catch(err) { }
+	GraphicsNote("");
+	SetGraphics(Name);
+});
+
+SetGraphics(GraphicsChoice);

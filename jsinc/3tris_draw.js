@@ -267,6 +267,7 @@ function RotateYZMinus90AroundX(P3D) {
 
 
 function RotateZ(Shape) {
+	LastRotation=["z",1];
 	for(var i=0;i<Shape.length;i++) {
 		Shape[i]=RotateXYPlus90AroundZ(Shape[i]);
 	}
@@ -274,6 +275,7 @@ function RotateZ(Shape) {
 }
 
 function RotateY(Shape) {
+	LastRotation=["y",-1];
 	for(var i=0;i<Shape.length;i++) {
 		Shape[i]=RotateXZPlus90AroundY(Shape[i]);
 	}
@@ -281,6 +283,7 @@ function RotateY(Shape) {
 }
 
 function RotateX(Shape) {
+	LastRotation=["x",-1];
 	for(var i=0;i<Shape.length;i++) {
 		Shape[i]=RotateYZPlus90AroundX(Shape[i]);
 	}
@@ -289,6 +292,7 @@ function RotateX(Shape) {
 
 
 function _RotateZ(Shape) {
+	LastRotation=["z",-1];
 	for(var i=0;i<Shape.length;i++) {
 		Shape[i]=RotateXYMinus90AroundZ(Shape[i]);
 	}
@@ -296,6 +300,7 @@ function _RotateZ(Shape) {
 }
 
 function _RotateY(Shape) {
+	LastRotation=["y",1];
 	for(var i=0;i<Shape.length;i++) {
 		Shape[i]=RotateXZMinus90AroundY(Shape[i]);
 	}
@@ -303,6 +308,7 @@ function _RotateY(Shape) {
 }
 
 function _RotateX(Shape) {
+	LastRotation=["x",1];
 	for(var i=0;i<Shape.length;i++) {
 		Shape[i]=RotateYZMinus90AroundX(Shape[i]);
 	}

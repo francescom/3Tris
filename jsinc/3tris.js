@@ -53,6 +53,13 @@ var DONT_MOVE_CAMERA=false;
 
 
 
+// What other renderers need to know, besides the position and the grid
+var GameRenderer=null;
+var GamePieceCount=0;		// changes with each new piece
+var GameRotations=[];		// rotations of the current piece: [axis,direction]
+var GameClearedLayers=[];	// layers just completed, emptied by the renderer
+var LastRotation=null;
+
 var ImageData;
 // var OffscreenCanvas;
 // var OffscreenCtx;
@@ -135,6 +142,7 @@ var CopyOffset=0;
 		if(IsFull) {
 			if(CopyOffset==0) PlaySound("wall_sound");
 			CopyOffset++;
+			if(GameRenderer) GameClearedLayers.push(i);
 		}
 	}
 	if(CopyOffset>0) {
@@ -204,6 +212,8 @@ function NewShape() {
 	UpdateNexCurrentStatus(GameShapeId,NextShapeId);
 
 	GameShape=DupArray(Shapes[GameShapeId]);
+	GamePieceCount++;
+	GameRotations=[];
 	GameX=Math.floor(GameCellsXY/2);
 	GameY=Math.floor(GameCellsXY/2);
 	GameZ=0;
@@ -378,6 +388,16 @@ function GameDrawFrame() {
 	
 
 	
+	// Another renderer (see raytrace.js) draws by itself, reading the game state
+	if(!GameRenderer) ClassicDraw();
+
+	CountFrames++;
+	HAS_MOVED=false;
+	HAS_CHANGED=false;
+}
+
+// The original 3Tris graphics, made with js_3d_engine.js
+function ClassicDraw() {
 	if(HAS_MOVED || HAS_CHANGED || !DONT_MOVE_CAMERA) {
 		
 		if(HAS_CHANGED || !DONT_MOVE_CAMERA) {
@@ -412,9 +432,6 @@ function GameDrawFrame() {
 			render3DFrame(ctx);
 		}
 	}
-	CountFrames++;
-	HAS_MOVED=false;
-	HAS_CHANGED=false;
 }
 
 function DropDown() {
@@ -445,46 +462,28 @@ function EndGame() {
 }
 
 
+// Where a rotated piece can slide when it does not fit, in order of preference
+var Kicks=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]];
+
 function CheckOrRevert(aShape) {
 	if(GAME_HALTED) return;
-	if(!IsShapeFree(GameX,GameY,GameZ,aShape)) {
-		if(IsShapeFree(GameX+1,GameY,GameZ,aShape)) {
+	for(var i=0;i<Kicks.length;i++) {
+		if(IsShapeFree(GameX+Kicks[i][0],GameY+Kicks[i][1],GameZ,aShape)) {
 			GameShape=aShape;
-			GameX++;
+			GameX+=Kicks[i][0];
+			GameY+=Kicks[i][1];
+			GameRotations.push(LastRotation);
 			HAS_MOVED=true;
-		} else if(IsShapeFree(GameX-1,GameY,GameZ,aShape)) {
-			GameShape=aShape;
-			GameX--;
-			HAS_MOVED=true;
-		} else if(IsShapeFree(GameX,GameY+1,GameZ,aShape)) {
-			GameShape=aShape;
-			GameY++;
-			HAS_MOVED=true;
-		} else if(IsShapeFree(GameX,GameY-1,GameZ,aShape)) {
-			GameShape=aShape;
-			GameY--;
-			HAS_MOVED=true;
-		} else if(IsShapeFree(GameX+2,GameY,GameZ,aShape)) {
-			GameShape=aShape;
-			GameX+=2;
-			HAS_MOVED=true;
-		} else if(IsShapeFree(GameX-2,GameY,GameZ,aShape)) {
-			GameShape=aShape;
-			GameX-=2;
-			HAS_MOVED=true;
-		} else if(IsShapeFree(GameX,GameY+2,GameZ,aShape)) {
-			GameShape=aShape;
-			GameY+=2;
-			HAS_MOVED=true;
-		} else if(IsShapeFree(GameX,GameY-2,GameZ,aShape)) {
-			GameShape=aShape;
-			GameY-=2;
-			HAS_MOVED=true;
+			return;
 		}
-		return;
 	}
-	GameShape=aShape;
-	HAS_MOVED=true;
+}
+
+// Depth where the piece would land if dropped now
+function LandingZ() {
+	var z=GameZ;
+	while(IsShapeFree(GameX,GameY,z+1,GameShape)) z++;
+	return z;
 }
 
 function MoveShape(dx,dy) {

@@ -5,6 +5,11 @@ One responsive page for phones, tablets and computers. No dependencies, no build
 - Keyboard: arrow keys move the piece, A S D rotate it, space drops it
 - Touch: one finger moves the piece, two fingers rotate it (drag or twist), a tap with three fingers drops it
 
+Two graphics, to choose from the start screen:
+
+- Classic: the original 3D engine, on a 2D canvas (`jsinc/js_3d_engine.js`)
+- Ray: real time ray tracing in WebGL 2, without libraries (`jsinc/raytrace.js`). It adapts its quality to the speed of the device; add `?fps` to the address to see it
+
 You can play it online at https://www.pangoo.it/3tris/
 
 ---
