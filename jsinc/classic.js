@@ -136,13 +136,32 @@ function DrawTurnedCube(x,y,z,Half,R,Fill,Stroke) {
 	}
 }
 
+// Like a colored light on what is behind. Only the outline: no faces between its cubes
 function DrawLanding() {
-	var z=LandingZ(),W=GameCellWidth;
-	for(var i=0;i<GameShape.length;i++) {
-		var c=GameShape[i];
-		DrawCube(ctx,CellX(GameX+c[0]+.5),CellX(GameY+c[1]+.5),CellZ(z+c[2]+.5),W,W,W,false,'rgba(255,170,60,.45)');
+	var z=LandingZ(),W=GameCellWidth,Taken={},i,k,c;
+	var Fill='rgba(255,140,40,.07)',Stroke='rgba(255,150,50,.22)';
+	for(i=0;i<GameShape.length;i++) Taken[GameShape[i].join()]=true;
+	for(i=0;i<GameShape.length;i++) {
+		c=GameShape[i];
+		for(var Axis=0;Axis<3;Axis++) for(var Side=0;Side<=1;Side++) {
+			var Near=[c[0],c[1],c[2]];
+			Near[Axis]+=Side?1:-1;
+			if(Taken[Near.join()]) continue;
+			var P=CreatePoly(Stroke,Fill);
+			for(k=0;k<4;k++) {
+				var v=[c[0],c[1],c[2]];
+				v[Axis]+=Side;
+				if(k==1 || k==2) v[(Axis+1)%3]++;
+				if(k>1) v[(Axis+2)%3]++;
+				AddPointToPoly(P,CellX(GameX+v[0]),CellX(GameY+v[1]),CellZ(z+v[2]));
+			}
+			CollectPolygon(P);
+		}
 	}
+	// Browsers that do not know "screen" just draw it normally
+	ctx.globalCompositeOperation='screen';
 	render3DFrame(ctx);
+	ctx.globalCompositeOperation='source-over';
 }
 
 // Completed layers: a ring of light on the walls (the blocks are in LayerColors)

@@ -348,7 +348,8 @@ vec3 pixel(vec2 xy) {
 			vec3 l0 = ro + rd * t0 - uLand[k] - .5, l1 = ro + rd * t1 - uLand[k] - .5;
 			mark = max(mark, max(edgeLine(faceNormal(l0), l0, .004, .008 + uPixel * t0), edgeLine(faceNormal(l1), l1, .004, .008 + uPixel * t1)));
 		}
-		c = mix(c, AMBER * 1.1, uLandOn * (fill * .08 + mark * .22));
+		// Added to what is behind, like a colored light
+		c += vec3(1., .36, .06) * uLandOn * (fill * .05 + mark * .10);
 	}
 	return c;
 }
