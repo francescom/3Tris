@@ -15,7 +15,7 @@ function El(Id) { return document.getElementById(Id); }
 
 ///////         OPTIONS, remembered by the browser
 
-var Options={music:"on",effects:"on",landing:"on",inner:"20",graphics:"ray",fullscreen:"on"};
+var Options={music:"on",effects:"on",landing:"on",inner:"0",graphics:"ray",fullscreen:"on"};
 
 function ApplyOptions() {
 	SHOW_LANDING=(Options.landing=="on");
