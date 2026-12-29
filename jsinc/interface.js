@@ -15,7 +15,12 @@ function El(Id) { return document.getElementById(Id); }
 
 ///////         OPTIONS, remembered by the browser
 
-var Options={music:"on",effects:"on",landing:"on",graphics:"ray",fullscreen:"on"};
+var Options={music:"on",effects:"on",landing:"on",inner:"100",graphics:"ray",fullscreen:"on"};
+
+function ApplyOptions() {
+	SHOW_LANDING=(Options.landing=="on");
+	INNER_LINES=Math.max(0,Math.min(100,Number(Options.inner) || 0))/100;
+}
 
 function LoadOptions() {
 	for(var k in Options) try {
@@ -23,13 +28,13 @@ function LoadOptions() {
 		if(v) Options[k]=v;
 	} catch(err) { }
 	if(Options.graphics!="classic") Options.graphics="ray";
-	SHOW_LANDING=(Options.landing=="on");
+	ApplyOptions();
 }
 
 function SetOption(k,v) {
 	Options[k]=v;
 	try { localStorage.setItem(k+"_3tris",v); } catch(err) { }
-	SHOW_LANDING=(Options.landing=="on");
+	ApplyOptions();
 }
 
 LoadOptions();
@@ -200,6 +205,7 @@ function CloseMenu() {
 }
 
 function ShowOptions() {
+	El("inner").value=Options.inner;
 	var Buttons=El("menu").getElementsByTagName("button");
 	for(var i=0;i<Buttons.length;i++) {
 		var k=Buttons[i].getAttribute("data-option"),v=Buttons[i].getAttribute("data-value");
@@ -229,6 +235,19 @@ El("menu").addEventListener("click",function(e) {
 	ShowOptions();
 	if(GameRenderer) GameRenderer.wake();
 },false);
+
+// The slider: the panel steps aside while it moves, to show the piece
+var PeekTimer=null;
+function InnerMoved() {
+	SetOption("inner",El("inner").value);
+	if(GameRenderer) GameRenderer.wake();
+	if(!GAME_IN_PLAY) return;
+	El("menu").className="peek";
+	clearTimeout(PeekTimer);
+	PeekTimer=setTimeout(function() { if(MenuIsOpen) El("menu").className=""; },1000);
+}
+El("inner").addEventListener("input",InnerMoved,false);
+El("inner").addEventListener("change",InnerMoved,false);
 
 // Leaving the page pauses the game. RESUME is a touch, so the music can start again
 function PageLeft() {

@@ -60,6 +60,7 @@ uniform float uPieceScale;			// 0: no piece
 uniform vec3 uCube[4];
 uniform vec3 uLand[4];
 uniform float uLandOn;
+uniform float uInner;				// strength of the lines between the cubes of a piece
 uniform vec2 uFlash[4];				// depth, strength
 uniform int uSamples, uBounce;
 out vec4 outColor;
@@ -156,6 +157,32 @@ float pieceLeave(vec3 q, vec3 d, out int cube) {
 vec3 faceNormal(vec3 local) {
 	vec3 a = abs(local);
 	return sign(local) * (a.x > a.y && a.x > a.z ? vec3(1., 0., 0.) : a.y > a.z ? vec3(0., 1., 0.) : vec3(0., 0., 1.));
+}
+
+bool has(vec3 cubes[4], vec3 c) {
+	for (int i = 0; i < 4; i++) {
+		vec3 d = abs(cubes[i] - c);
+		if (max(max(d.x, d.y), d.z) < .1) return true;
+	}
+	return false;
+}
+
+// How visible are the edges near a point of the solid, for each direction:
+// 1 if there is a corner, uInner where the surface goes on flat on the next cube
+vec3 seams(vec3 cubes[4], vec3 c, vec3 n, vec3 local) {
+	vec3 w = vec3(1.), side = sign(local);
+	for (int a = 0; a < 3; a++) {
+		if (n[a] != 0. || abs(local[a]) < .4) continue;
+		vec3 next = c;
+		next[a] += side[a];
+		if (has(cubes, next) && !has(cubes, next + n)) w[a] = uInner;
+	}
+	return w;
+}
+
+float solidLine(vec3 n, vec3 local, vec3 seam, float width, float blur) {
+	vec3 k = (1. - smoothstep(width, width + blur, .5 - abs(local) + abs(n))) * seam;
+	return max(max(k.x, k.y), k.z);
 }
 
 // Rounds the corners by bending the normal near the edges
@@ -267,8 +294,8 @@ vec3 glance(vec3 ro, vec3 rd, float dist) {
 		vec3 q = toPiece(ro), d = uPieceInv * rd / uPieceScale;
 		float t = pieceEnter(q, d, i);
 		if (t < h.t) {
-			vec3 l = q + d * t - uCube[i];
-			c = c * vec3(.8, .66, .3) + AMBER * (.03 + .4 * edgeLine(faceNormal(l), l, .012, .02));
+			vec3 l = q + d * t - uCube[i], fn = faceNormal(l);
+			c = c * vec3(.8, .66, .3) + AMBER * (.03 + .4 * solidLine(fn, l, seams(uCube, uCube[i], fn, l), .012, .02));
 		}
 	}
 	return c;
@@ -308,8 +335,9 @@ vec3 pixel(vec2 xy) {
 		vec3 p = ro + rd * tPiece;
 		q = q + d * tPiece;
 		vec3 l = q - uCube[i], fn = faceNormal(l);
-		vec3 n = back * bevel(fn, l, .07);
-		float line = edgeLine(fn, l, .008, .008 + uPixel * tPiece);
+		vec3 seam = seams(uCube, uCube[i], fn, l);
+		vec3 n = back * normalize(mix(fn, bevel(fn, l, .07), min(min(seam.x, seam.y), seam.z)));
+		float line = solidLine(fn, l, seam, .008, .008 + uPixel * tPiece);
 		float mirror = .04 + .7 * pow(1. - clamp(-dot(rd, n), 0., 1.), 4.);
 
 		// Through the glass, with at most one bounce inside
@@ -322,8 +350,9 @@ vec3 pixel(vec2 xy) {
 			inside += t;
 			o += dir * t;
 			vec3 lo = toPiece(o) - uCube[j], fo = faceNormal(lo);
-			vec3 no = back * bevel(fo, lo, .07);
-			line = max(line, .55 * edgeLine(fo, lo, .008, .008 + uPixel * tPiece));
+			vec3 so = seams(uCube, uCube[j], fo, lo);
+			vec3 no = back * normalize(mix(fo, bevel(fo, lo, .07), min(min(so.x, so.y), so.z)));
+			line = max(line, .55 * solidLine(fo, lo, so, .008, .008 + uPixel * tPiece));
 			vec3 leave = refract(dir, -no, IOR);
 			if (dot(leave, leave) > 0.) { dir = leave; break; }
 			dir = k == 0 ? reflect(dir, -(back * fo)) : rd;
@@ -346,7 +375,10 @@ vec3 pixel(vec2 xy) {
 			if (t0 >= t1) continue;
 			fill = 1.;
 			vec3 l0 = ro + rd * t0 - uLand[k] - .5, l1 = ro + rd * t1 - uLand[k] - .5;
-			mark = max(mark, max(edgeLine(faceNormal(l0), l0, .004, .008 + uPixel * t0), edgeLine(faceNormal(l1), l1, .004, .008 + uPixel * t1)));
+			vec3 n0 = faceNormal(l0), n1 = faceNormal(l1), at = uLand[k];
+			// Not on the faces between two cubes
+			if (!has(uLand, at + n0)) mark = max(mark, solidLine(n0, l0, seams(uLand, at, n0, l0), .004, .008 + uPixel * t0));
+			if (!has(uLand, at + n1)) mark = max(mark, solidLine(n1, l1, seams(uLand, at, n1, l1), .004, .008 + uPixel * t1));
 		}
 		// Added to what is behind, like a colored light
 		c += vec3(1., .36, .06) * uLandOn * (fill * .05 + mark * .10);
@@ -573,6 +605,7 @@ class RayTracer {
 
 	updatePiece() {
 		const w = window, m = w.Motion, gl = this.gl, at = this.at;
+		gl.uniform1f(at.uInner, w.INNER_LINES);
 		if (!w.GameShape) {
 			gl.uniform1f(at.uPieceScale, 0);
 			gl.uniform1f(at.uLandOn, 0);

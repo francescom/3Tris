@@ -128,9 +128,21 @@ h1 { margin: 0 0 12px; font-size: 28px; }
 	cursor: pointer;
 }
 .option button.on { color: #000; background: #ffe45c; border-color: #ffe45c; }
+#inner { width: 148px; height: 38px; margin: 0; vertical-align: top; accent-color: #ffe45c; cursor: pointer; }
+/* While the slider moves, the well is visible behind it */
+#menu.peek { background: none; }
+#menu.peek .panel { background: none; border-color: transparent; }
+#menu.peek .panel > * { visibility: hidden; }
+#menu.peek #inner_option { visibility: visible; }
 #graphics_note { font-size: 12px; color: #ffe45c; }
 #menu .help { margin: 12px 0 0; }
 #fps { position: fixed; left: 8px; top: 8px; font-size: 12px; color: #ffe45c; pointer-events: none; }
+
+@media (max-height: 520px) {
+	.option { margin: 3px 0; }
+	.option button, #inner { height: 34px; }
+	.option span { line-height: 34px; }
+}
 
 /* Low screens, such as a phone on its side */
 @media (max-height: 420px) {
@@ -140,9 +152,9 @@ h1 { margin: 0 0 12px; font-size: 28px; }
 	.main { margin-bottom: 4px; padding: 9px 0; }
 	#logo { display: none; }
 	#menu .main { width: 48%; }
-	.option { margin: 3px 0; }
-	.option button { height: 34px; }
-	.option span { line-height: 34px; }
+	.option { margin: 2px 0; }
+	.option button, #inner { height: 30px; }
+	.option span { line-height: 30px; }
 	#menu .help { margin-top: 5px; }
 	.column .box img { width: 48px; height: 36px; margin: 2px auto; }
 	.column #score_txt, .column #level_txt { font-size: 18px; line-height: 1.3; }

@@ -88,6 +88,34 @@ function MotionUpdate(dt) {
 	M.grow=Math.min(1,M.grow+dt*5);
 }
 
+// The 12 edges of each cube, each one only once. Those shared by an even number of
+// cubes are on a flat surface, or inside: they are the inner lines, shown as much as
+// the option says. One cube is an outer edge, three make a corner: always visible
+function PieceEdges(Cubes) {
+	var Found={},Out=[],i,Axis,a,b;
+	for(i=0;i<Cubes.length;i++) for(Axis=0;Axis<3;Axis++) for(a=-.5;a<1;a++) for(b=-.5;b<1;b++) {
+		var From=[Cubes[i][0],Cubes[i][1],Cubes[i][2]];
+		From[Axis]-=.5;
+		From[(Axis+1)%3]+=a;
+		From[(Axis+2)%3]+=b;
+		var Key=Axis+":"+From.join();
+		if(Found[Key]) {
+			Found[Key].inner=!Found[Key].inner;
+			continue;
+		}
+		var To=[From[0],From[1],From[2]];
+		To[Axis]+=1;
+		Found[Key]={from:From,to:To,inner:false};
+		Out.push(Found[Key]);
+	}
+	return Out;
+}
+
+function HasCube(Cubes,x,y,z) {
+	for(var i=0;i<Cubes.length;i++) if(Cubes[i][0]==x && Cubes[i][1]==y && Cubes[i][2]==z) return true;
+	return false;
+}
+
 // Is the piece still turning?
 function MotionTurning() {
 	var a=Motion.turn,b=Motion.target;

@@ -59,6 +59,7 @@ var GameRotations=[];		// rotations of the current piece: [axis,direction]
 var GameClearedLayers=[];	// layers just completed, emptied by the renderer
 var LastRotation=null;
 
+var INNER_LINES=1;			// option: lines between the cubes of a piece, from 0 to 1
 var SHOW_LANDING=true;		// option: where the piece would land
 
 var Shapes=[

@@ -92,7 +92,6 @@ function ClassicDraw() {
 	render3DFrame(ctx);
 	if(LandingVisible()) DrawLanding();
 	if(GameShape) DrawPiece();
-	render3DFrame(ctx);
 
 	FieldRotationX=RealX;
 	FieldRotationY=RealY;
@@ -103,65 +102,65 @@ function CellX(x) { return (x-GameCellsXY/2)*GameCellWidth; }
 function CellZ(z) { return z*GameCellWidth; }
 
 function DrawPiece() {
-	var M=Motion,i,c,p=M.position;
-	var Fill='rgba(255,255,100,.05)',Stroke='rgba(255,255,0,.2)';
-	var Turning=MotionTurning();
-	var R=QuatMatrix(Turning?M.turn:M.target);
-	var Size=M.grow*GameCellWidth;
-	for(i=0;i<M.cubes.length;i++) {
-		c=M.cubes[i];
-		var x=CellX(p[0])+(R[0]*c[0]+R[1]*c[1]+R[2]*c[2])*Size;
-		var y=CellX(p[1])+(R[3]*c[0]+R[4]*c[1]+R[5]*c[2])*Size;
-		var z=CellZ(p[2])+(R[6]*c[0]+R[7]*c[1]+R[8]*c[2])*Size;
-		if(Turning) DrawTurnedCube(x,y,z,Size/2,R,Fill,Stroke);
-		else DrawCube(ctx,x,y,z,Size,Size,Size,Fill,Stroke);
-	}
+	var M=Motion,p=M.position;
+	DrawSolid(M.cubes,[CellX(p[0]),CellX(p[1]),CellZ(p[2])],QuatMatrix(MotionTurning()?M.turn:M.target),
+		M.grow*GameCellWidth,'rgba(255,255,100,.05)','255,255,0',.42);
 }
 
-// DrawCube makes only straight cubes: this one has any orientation
-function DrawTurnedCube(x,y,z,Half,R,Fill,Stroke) {
-	for(var Axis=0;Axis<3;Axis++) for(var Side=-1;Side<=1;Side+=2) {
-		var U=(Axis+1)%3,V=(Axis+2)%3;
-		// Like DrawCube, without the face that looks at the bottom
-		if(R[6+Axis]*Side>.8) continue;
-		var P=CreatePoly(Stroke,CanvasColorTint(Fill,-10));
-		for(var i=0;i<4;i++) {
-			var a=(i==0 || i==3)?-1:1,b=(i<2)?-1:1;
-			AddPointToPoly(P,
-				x+(R[Axis]*Side+R[U]*a+R[V]*b)*Half,
-				y+(R[3+Axis]*Side+R[3+U]*a+R[3+V]*b)*Half,
-				z+(R[6+Axis]*Side+R[6+U]*a+R[6+V]*b)*Half);
+// Like a colored light on what is behind
+function DrawLanding() {
+	// Browsers that do not know "screen" just draw it normally
+	ctx.globalCompositeOperation='screen';
+	DrawSolid(GameShape,[CellX(GameX+.5),CellX(GameY+.5),CellZ(LandingZ()+.5)],[1,0,0,0,1,0,0,0,1],
+		GameCellWidth,'rgba(255,140,40,.07)','255,150,50',.36);
+	ctx.globalCompositeOperation='source-over';
+}
+
+// Some cubes joined in one solid: center and size are in the coordinates of the
+// engine, R is its rotation. No faces between the cubes, and each edge only once
+function DrawSolid(Cubes,Center,R,Size,Fill,Color,Alpha) {
+	function Place(v) {
+		return [
+			Center[0]+(R[0]*v[0]+R[1]*v[1]+R[2]*v[2])*Size,
+			Center[1]+(R[3]*v[0]+R[4]*v[1]+R[5]*v[2])*Size,
+			Center[2]+(R[6]*v[0]+R[7]*v[1]+R[8]*v[2])*Size];
+	}
+	var i,k,c,Axis,Side;
+	for(i=0;i<Cubes.length;i++) for(Axis=0;Axis<3;Axis++) for(Side=-1;Side<=1;Side+=2) {
+		c=Cubes[i];
+		var Near=[c[0],c[1],c[2]];
+		Near[Axis]+=Side;
+		// The face that looks at the bottom has never been there
+		if(R[6+Axis]*Side>.8 || HasCube(Cubes,Near[0],Near[1],Near[2])) continue;
+		var P=CreatePoly(false,Fill);
+		for(k=0;k<4;k++) {
+			var v=[c[0],c[1],c[2]];
+			v[Axis]+=Side/2;
+			v[(Axis+1)%3]+=(k==1 || k==2)?.5:-.5;
+			v[(Axis+2)%3]+=(k>1)?.5:-.5;
+			P.points.push(Place(v));
 		}
 		CollectPolygon(P);
 	}
-}
-
-// Like a colored light on what is behind. Only the outline: no faces between its cubes
-function DrawLanding() {
-	var z=LandingZ(),W=GameCellWidth,Taken={},i,k,c;
-	var Fill='rgba(255,140,40,.07)',Stroke='rgba(255,150,50,.22)';
-	for(i=0;i<GameShape.length;i++) Taken[GameShape[i].join()]=true;
-	for(i=0;i<GameShape.length;i++) {
-		c=GameShape[i];
-		for(var Axis=0;Axis<3;Axis++) for(var Side=0;Side<=1;Side++) {
-			var Near=[c[0],c[1],c[2]];
-			Near[Axis]+=Side?1:-1;
-			if(Taken[Near.join()]) continue;
-			var P=CreatePoly(Stroke,Fill);
-			for(k=0;k<4;k++) {
-				var v=[c[0],c[1],c[2]];
-				v[Axis]+=Side;
-				if(k==1 || k==2) v[(Axis+1)%3]++;
-				if(k>1) v[(Axis+2)%3]++;
-				AddPointToPoly(P,CellX(GameX+v[0]),CellX(GameY+v[1]),CellZ(z+v[2]));
-			}
-			CollectPolygon(P);
-		}
-	}
-	// Browsers that do not know "screen" just draw it normally
-	ctx.globalCompositeOperation='screen';
 	render3DFrame(ctx);
-	ctx.globalCompositeOperation='source-over';
+
+	var Edges=PieceEdges(Cubes);
+	ctx.lineCap='round';
+	for(var Inner=0;Inner<2;Inner++) {
+		var Strength=Alpha*(Inner?INNER_LINES:1);
+		if(Strength<=0) continue;
+		// All in one path: where lines meet or cross they do not get stronger
+		ctx.beginPath();
+		ctx.strokeStyle='rgba('+Color+','+Strength.toFixed(3)+')';
+		for(i=0;i<Edges.length;i++) {
+			if(Edges[i].inner!=!!Inner) continue;
+			var A=Place(Edges[i].from),B=Place(Edges[i].to);
+			moveTo3D(ctx,A[0],A[1],A[2]);
+			lineTo3D(ctx,B[0],B[1],B[2]);
+		}
+		ctx.stroke();
+	}
+	ctx.lineCap='butt';
 }
 
 // Completed layers: a ring of light on the walls (the blocks are in LayerColors)
