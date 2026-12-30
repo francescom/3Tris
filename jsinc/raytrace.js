@@ -45,6 +45,7 @@ precision highp int;
 const int N = ${N}, D = ${D}, UP = ${UP};
 const float SIDE = float(N), DEPTH = float(D);
 const float IOR = 1.22;
+uniform float uLost;				// the last piece lights up
 const vec3 AMBER = vec3(1., .78, .22);
 const vec3 LIGHT = vec3(1.2, .9, -7.5);
 
@@ -358,10 +359,10 @@ vec3 pixel(vec2 xy) {
 			dir = k == 0 ? reflect(dir, -(back * fo)) : rd;
 		}
 		o = clamp(o, vec3(2e-3, 2e-3, -${UP - 0.5}), vec3(SIDE - 2e-3, SIDE - 2e-3, DEPTH - 2e-3));
-		c = look(o, dir, march(o, dir), tPiece) * exp(-inside * vec3(.10, .20, .75)) + AMBER * .025;
+		c = look(o, dir, march(o, dir), tPiece) * exp(-inside * vec3(.10, .20, .75)) * (1. - .7 * uLost) + AMBER * (.025 + .6 * uLost);
 		vec3 r = reflect(rd, n);
 		c = mix(c, uBounce > 0 ? glance(p, r, tPiece) : studio(r), mirror);
-		c = mix(c, AMBER * 1.3, line * .55);
+		c = mix(c, AMBER * (1.3 + uLost), line * (.55 + .4 * uLost));
 	}
 
 	// Where the piece would land: always visible, also behind the blocks
@@ -574,7 +575,7 @@ class RayTracer {
 		this.last = now;
 		// When the game is stopped, finish the animations and then rest
 		if (window.GAME_HALTED) {
-			this.idle += real;
+			this.idle += Math.min(real, 0.1);	// as much as the animations advance
 			if (this.idle > 1.5) return;
 		} else {
 			this.idle = 0;
@@ -606,6 +607,7 @@ class RayTracer {
 	updatePiece() {
 		const w = window, m = w.Motion, gl = this.gl, at = this.at;
 		gl.uniform1f(at.uInner, w.INNER_LINES);
+		gl.uniform1f(at.uLost, m.lost);
 		if (!w.GameShape) {
 			gl.uniform1f(at.uPieceScale, 0);
 			gl.uniform1f(at.uLandOn, 0);

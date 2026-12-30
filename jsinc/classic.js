@@ -45,7 +45,7 @@ function ClassicFrame() {
 	if(C.light && dt<.036) return;
 	C.last=Now;
 	if(GAME_HALTED) {
-		C.idle+=dt;
+		C.idle+=Math.min(dt,.1);	// as much as the animations advance
 		if(C.idle>1.5) return;
 	} else {
 		C.idle=0;
@@ -104,7 +104,8 @@ function CellZ(z) { return z*GameCellWidth; }
 function DrawPiece() {
 	var M=Motion,p=M.position;
 	DrawSolid(M.cubes,[CellX(p[0]),CellX(p[1]),CellZ(p[2])],QuatMatrix(MotionTurning()?M.turn:M.target),
-		M.grow*GameCellWidth,'rgba(255,255,100,.05)','255,255,0',.42);
+		M.grow*GameCellWidth,'rgba(255,'+Math.round(255-25*M.lost)+','+Math.round(100-40*M.lost)+','+(.05+.5*M.lost)+')',
+		'255,255,'+Math.round(170*M.lost),.42+.58*M.lost);
 }
 
 // Like a colored light on what is behind

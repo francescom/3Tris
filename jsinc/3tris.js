@@ -44,6 +44,7 @@ var GameCellWidth=0;
 
 var GAME_HALTED=true;		// also when paused
 var GAME_IN_PLAY=false;		// from START to game over
+var GAME_LOST=false;			// the last piece did not fit: it is shown before the start screen
 var DROP_DOWN=false;
 
 var SMALL_SCREEN=false;
@@ -216,6 +217,23 @@ function NewShape() {
 	GameX=Math.floor(GameCellsXY/2);
 	GameY=Math.floor(GameCellsXY/2);
 	GameZ=0;
+	// No room at the mouth: it waits just outside, there may be a place on a side
+	while(GameZ>-4 && !IsShapeFree(GameX,GameY,GameZ,GameShape)) GameZ--;
+	// About to be stuck: at least there is all the time to see it
+	if(!IsShapeFree(GameX,GameY,GameZ+1,GameShape)) GameTickTimer=getTimer();
+}
+
+// The piece stops here. False if it sticks out of the well: the game is over,
+// unless it completes a layer. Below the first level it can stick out, as always
+function LandShape() {
+	var Lines=GameLines,Outside=false;
+	for(var i=0;i<GameShape.length;i++) if(GameZ+GameShape[i][2]<0) Outside=true;
+	FrezeShape(GameX,GameY,GameZ,GameShape);
+	CleanGrid();
+	if(GameZ>0 || !Outside || GameLines>Lines) return true;
+	// Out of the grid again, to show it as a piece
+	for(i=0;i<GameShape.length;i++) SetGrid(GameX+GameShape[i][0],GameY+GameShape[i][1],GameCellsZ-1-GameZ-GameShape[i][2],0);
+	return false;
 }
 
 function DupArray(A) {
@@ -288,6 +306,7 @@ function GameInit() {
 	BuildGrid(GameCellsXY,GameCellsZ);
 		
 	NewShape();
+	GAME_LOST=false;
 	GAME_IN_PLAY=true;
 	GAME_HALTED=false;
 
@@ -342,15 +361,13 @@ function GameDrawFrame() {
 		if(!IsShapeFree(GameX,GameY,GameZ,GameShape)) {
 			GameZ--;
 			IncScore(20);
-			if(GameZ<=0) {
+			if(!LandShape()) {
 				GameOver();
 				PlaySoundUnique("bad_music_sound");
 				// StopSound("main_loop_sound");
 				return;
 			}
-			FrezeShape(GameX,GameY,GameZ,GameShape);
 			PlaySound("piece_sound");
-			CleanGrid();
 			NewShape();
 			ResetKey("space");
 			DROP_DOWN=false;
@@ -377,7 +394,8 @@ function GameOver() {
 	// alert("Game Over!");
 	GAME_HALTED=true;
 	GAME_IN_PLAY=false;
-	ResetIntfToStart();
+	GAME_LOST=true;
+	ShowLastPiece();
 	EndGame();
 	MyScoreSaverSaveScore(GameScore);
 }

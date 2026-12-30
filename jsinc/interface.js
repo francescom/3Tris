@@ -140,6 +140,7 @@ function StartButton() {
 	El("interface").className="hidden";
 	El("startbutton").blur();
 	GameKeyIsDown=[];
+	clearTimeout(LastPieceTimer);
 	GameInit();
 	StopSound("bad_music_sound");
 	if(!SoundsUnlocked) {
@@ -151,6 +152,14 @@ function StartButton() {
 	globalSound="main_loop_sound";
 	RestartSound("main_loop_sound");
 	GoFull();
+}
+
+// Game over: a moment to see the piece that did not fit
+var LastPieceTimer=null;
+function ShowLastPiece() {
+	if(GameRenderer) GameRenderer.wake();
+	clearTimeout(LastPieceTimer);
+	LastPieceTimer=setTimeout(ResetIntfToStart,2000);
 }
 
 function ResetIntfToStart() {

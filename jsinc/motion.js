@@ -16,6 +16,7 @@ var Motion={
 	turn:[0,0,0,1],
 	target:[0,0,0,1],
 	grow:1,				// size: a new piece appears growing
+	lost:0,				// from 0 to 1: the last piece lights up
 	tilt:[0,0],			// view, follows FieldRotationX and Y
 	flashes:[]			// layers just completed: {z:depth,power:from 1 to 0}
 };
@@ -69,6 +70,8 @@ function MotionUpdate(dt) {
 		if(M.flashes[i].power<=0) M.flashes.splice(i,1);
 	}
 	while(GameClearedLayers.length) M.flashes.push({z:GameCellsZ-1-GameClearedLayers.shift(),power:1});
+
+	M.lost=GAME_LOST?Math.min(1,M.lost+dt*3):0;
 
 	if(!GameShape) return;
 	var To=[GameX+.5,GameY+.5,GameZ+.5];
