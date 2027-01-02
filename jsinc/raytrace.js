@@ -38,6 +38,9 @@ const SLOW = 30, FAST = 20, HOPELESS = 45;
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }`;
 
+// Direct3D, that is every browser on Windows, copies each function wherever it is called and
+// unrolls the loops of known length: compiling can take minutes. So march() is called only in
+// two places, all the rays go through one loop, and the long loops end at a uniform.
 const FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
@@ -58,12 +61,12 @@ uniform vec3 uColor[${LAYERS}];
 uniform mat3 uPieceInv;
 uniform vec3 uPiecePos;
 uniform float uPieceScale;			// 0: no piece
-uniform vec3 uCube[4];
-uniform vec3 uLand[4];
+uniform vec3 uCubes[8];				// the piece, then where it would land
 uniform float uLandOn;
 uniform float uInner;				// strength of the lines between the cubes of a piece
 uniform vec2 uFlash[4];				// depth, strength
 uniform int uSamples, uBounce;
+uniform int uSteps, uRays;			// always the same: limits of the loops
 out vec4 outColor;
 
 
@@ -92,27 +95,33 @@ Hit march(vec3 ro, vec3 rd) {
 	vec3 a = (vec3(0., 0., -float(UP)) - ro) * inv, b = (vec3(SIDE, SIDE, DEPTH) - ro) * inv;
 	vec3 lo = min(a, b), hi = max(a, b);
 	float t = max(max(lo.x, lo.y), lo.z), end = min(min(hi.x, hi.y), hi.z);
-	if (end <= max(t, 0.)) return h;
+	bool inside = end > max(t, 0.);
 	vec3 n = vec3(0.);
 	if (t > 0.) {
 		n = -sg * (lo.x == t ? vec3(1., 0., 0.) : lo.y == t ? vec3(0., 1., 0.) : vec3(0., 0., 1.));
 		// From outside one can only enter above the mouth
-		if (ro.z + rd.z * t > 0.) return h;
+		if (ro.z + rd.z * t > 0.) inside = false;
 	} else t = 0.;
-	ivec3 c = clamp(ivec3(floor(ro + rd * (t + 1e-4))), ivec3(0, 0, -UP), ivec3(N - 1, N - 1, D - 1));
-	ivec3 air = c + ivec3(n), st = ivec3(sg);
-	vec3 next = (vec3(c) + max(sg, 0.) - ro) * inv, dt = abs(inv);
-	for (int i = 0; i < ${2 * N + LAYERS + 2}; i++) {
-		if (solid(c)) return Hit(1, t, n, c, air);
-		air = c;
-		if (next.x < next.y && next.x < next.z) { t = next.x; next.x += dt.x; c.x += st.x; n = vec3(-sg.x, 0., 0.); }
-		else if (next.y < next.z) { t = next.y; next.y += dt.y; c.y += st.y; n = vec3(0., -sg.y, 0.); }
-		else { t = next.z; next.z += dt.z; c.z += st.z; n = vec3(0., 0., -sg.z); }
-		if (c.z < -UP) return h;
-		if (c.z >= D || min(c.x, c.y) < 0 || max(c.x, c.y) >= N) {
-			if (ro.z + rd.z * t < 0.) return h;
-			return Hit(2, t, n, c, air);
+	if (inside) {
+		ivec3 c = clamp(ivec3(floor(ro + rd * (t + 1e-4))), ivec3(0, 0, -UP), ivec3(N - 1, N - 1, D - 1));
+		ivec3 air = c + ivec3(n), st = ivec3(sg);
+		vec3 next = (vec3(c) + max(sg, 0.) - ro) * inv, dt = abs(inv);
+		int kind = 0;
+		for (int i = 0; i < uSteps; i++) {
+			if (solid(c)) { kind = 1; break; }
+			air = c;
+			vec3 go = next.x < next.y && next.x < next.z ? vec3(1., 0., 0.) : next.y < next.z ? vec3(0., 1., 0.) : vec3(0., 0., 1.);
+			t = dot(next, go);
+			next += dt * go;
+			c += st * ivec3(go);
+			n = -sg * go;
+			if (c.z < -UP) break;
+			if (c.z >= D || min(c.x, c.y) < 0 || max(c.x, c.y) >= N) {
+				if (ro.z + rd.z * t >= 0.) kind = 2;
+				break;
+			}
 		}
+		if (kind != 0) h = Hit(kind, t, n, c, air);
 	}
 	return h;
 }
@@ -126,7 +135,7 @@ Spans pieceSpans(vec3 q, vec3 d) {
 	Spans s;
 	vec3 inv = 1. / safeDir(d);
 	for (int i = 0; i < 4; i++) {
-		vec3 a = (uCube[i] - .5 - q) * inv, b = (uCube[i] + .5 - q) * inv;
+		vec3 a = (uCubes[i] - .5 - q) * inv, b = (uCubes[i] + .5 - q) * inv;
 		vec3 lo = min(a, b), hi = max(a, b);
 		s.near[i] = max(max(lo.x, lo.y), lo.z);
 		s.far[i] = min(min(hi.x, hi.y), hi.z);
@@ -150,8 +159,14 @@ float pieceLeave(vec3 q, vec3 d, out int cube) {
 	Spans s = pieceSpans(q, d);
 	float t = 0.;
 	cube = 0;
-	for (int k = 0; k < 4; k++) for (int i = 0; i < 4; i++)
-		if (s.near[i] <= t + 2e-3 && s.far[i] > t + 1e-4 && s.near[i] < s.far[i]) { t = s.far[i]; cube = i; }
+	vec4 ok = vec4(lessThan(s.near, s.far));
+	for (int k = 0; k < uRays; k++) {
+		vec4 f = s.far * ok * vec4(lessThanEqual(s.near, vec4(t + 2e-3)));
+		float far = max(max(f.x, f.y), max(f.z, f.w));
+		if (far <= t + 1e-4) break;
+		t = far;
+		cube = f.x == far ? 0 : f.y == far ? 1 : f.z == far ? 2 : 3;
+	}
 	return t;
 }
 
@@ -160,25 +175,26 @@ vec3 faceNormal(vec3 local) {
 	return sign(local) * (a.x > a.y && a.x > a.z ? vec3(1., 0., 0.) : a.y > a.z ? vec3(0., 1., 0.) : vec3(0., 0., 1.));
 }
 
-bool has(vec3 cubes[4], vec3 c) {
-	for (int i = 0; i < 4; i++) {
-		vec3 d = abs(cubes[i] - c);
-		if (max(max(d.x, d.y), d.z) < .1) return true;
-	}
-	return false;
+// set: 0 the piece, 4 where it would land
+bool isAt(int k, vec3 c) {
+	vec3 d = abs(uCubes[k] - c);
+	return max(max(d.x, d.y), d.z) < .1;
+}
+
+bool has(int set, vec3 c) {
+	return isAt(set, c) || isAt(set + 1, c) || isAt(set + 2, c) || isAt(set + 3, c);
+}
+
+float seam(int set, vec3 c, vec3 n, vec3 local, vec3 axis) {
+	if (dot(abs(n), axis) > .5 || dot(abs(local), axis) < .4) return 1.;
+	vec3 next = c + sign(local) * axis;
+	return has(set, next) && !has(set, next + n) ? uInner : 1.;
 }
 
 // How visible are the edges near a point of the solid, for each direction:
 // 1 if there is a corner, uInner where the surface goes on flat on the next cube
-vec3 seams(vec3 cubes[4], vec3 c, vec3 n, vec3 local) {
-	vec3 w = vec3(1.), side = sign(local);
-	for (int a = 0; a < 3; a++) {
-		if (n[a] != 0. || abs(local[a]) < .4) continue;
-		vec3 next = c;
-		next[a] += side[a];
-		if (has(cubes, next) && !has(cubes, next + n)) w[a] = uInner;
-	}
-	return w;
+vec3 seams(int set, vec3 c, vec3 n, vec3 local) {
+	return vec3(seam(set, c, n, local, vec3(1., 0., 0.)), seam(set, c, n, local, vec3(0., 1., 0.)), seam(set, c, n, local, vec3(0., 0., 1.)));
 }
 
 float solidLine(vec3 n, vec3 local, vec3 seam, float width, float blur) {
@@ -261,7 +277,7 @@ vec3 surface(Hit h, vec3 p, vec3 rd, float dist, out vec3 n, out float mirror) {
 	vec3 q = p + h.n * 2e-3;
 	vec3 c = base * (lightAt(q, n) + vec3(.32, .36, .46) * cornerShade(h, p));
 	// A completed layer lights up the walls and the blocks around it, then fades
-	for (int k = 0; k < 4; k++) if (uFlash[k].y > 0.) {
+	for (int k = 0; k < uRays; k++) if (uFlash[k].y > 0.) {
 		float d = p.z - uFlash[k].x - .5;
 		c += (base * 5. + .04) * vec3(1., .8, .4) * uFlash[k].y * uFlash[k].y * exp(-d * d * 1.2);
 	}
@@ -270,116 +286,142 @@ vec3 surface(Hit h, vec3 p, vec3 rd, float dist, out vec3 n, out float mirror) {
 
 // What is seen where there is neither a block nor a wall
 vec3 outside(vec3 ro, vec3 rd) {
+	float k = 1., add = 0.;
 	if (rd.z > 0. && ro.z < 0.) {
 		vec2 p = abs((ro - rd * (ro.z / rd.z)).xy - SIDE / 2.) - SIDE / 2.;
 		float e = max(p.x, p.y);
-		if (e > .13) return vec3(0.);
-		vec3 n = normalize(vec3(0., 0., -1.) + vec3(.35) * (e / .13 - .5));
-		return studio(reflect(rd, n)) * .6 + .05;
+		rd = reflect(rd, normalize(vec3(0., 0., -1.) + vec3(.35) * (e / .13 - .5)));
+		k = e > .13 ? 0. : .6;
+		add = e > .13 ? 0. : .05;
 	}
-	return studio(rd);
+	return studio(rd) * k + add;
 }
 
-// Second look, for what is seen in a reflection: it does not reflect again
-vec3 glance(vec3 ro, vec3 rd, float dist) {
-	Hit h = march(ro, rd);
-	vec3 c, n;
-	float m;
-	if (h.kind == 0) c = outside(ro, rd);
-	else {
-		c = surface(h, ro + rd * h.t, rd, dist + h.t, n, m);
-		c += m * studio(reflect(rd, n)) * .35;
-	}
-	if (uPieceScale > 0.) {
-		int i;
-		vec3 q = toPiece(ro), d = uPieceInv * rd / uPieceScale;
-		float t = pieceEnter(q, d, i);
-		if (t < h.t) {
-			vec3 l = q + d * t - uCube[i], fn = faceNormal(l);
-			c = c * vec3(.8, .66, .3) + AMBER * (.03 + .4 * solidLine(fn, l, seams(uCube, uCube[i], fn, l), .012, .02));
-		}
-	}
-	return c;
-}
-
-vec3 look(vec3 ro, vec3 rd, Hit h, float dist) {
-	if (h.kind == 0) return outside(ro, rd);
-	vec3 n, p = ro + rd * h.t;
-	float m;
-	vec3 c = surface(h, p, rd, dist + h.t, n, m);
-	vec3 r = reflect(rd, n);
-	// A bent normal must not send the reflection into the block
-	if (dot(r, h.n) < .02) r = normalize(r + h.n * (.02 - dot(r, h.n)));
-	vec3 seen = uBounce > 0 ? glance(p + h.n * 2e-3, r, dist + h.t) : studio(r) * .5;
-	return mix(c, seen, m);
-}
+// What kind of look is a ray
+const int EYES = 0;		// from the eye
+const int GLASS = 1;	// the same, after the glass of the piece
+const int GLANCE = 2;	// what is seen in a reflection: it does not reflect again
 
 vec3 pixel(vec2 xy) {
 	vec2 s = (xy / uRes * 2. - 1.) * uView - uCenter;
-	vec3 ro = uEye, rd = uToField * normalize(vec3(s.x, -s.y, ${EYE.toFixed(5)}));
-	Hit h = march(ro, rd);
-	vec3 c;
-	float tPiece = 1e9;
-	int i;
-	vec3 q, d;
-	if (uPieceScale > 0.) {
-		q = toPiece(ro);
-		d = uPieceInv * rd / uPieceScale;
-		tPiece = pieceEnter(q, d, i);
-	}
-	// The mouth frame can be in front of the piece
-	if (tPiece < h.t && h.kind == 0 && rd.z > 0. && tPiece > -ro.z / rd.z) tPiece = 1e9;
+	vec3 eyeDir = uToField * normalize(vec3(s.x, -s.y, ${EYE.toFixed(5)}));
+	vec3 c = vec3(0.);
 
-	if (tPiece >= h.t || tPiece > 1e8) c = look(ro, rd, h, 0.);
-	else {
-		mat3 back = transpose(uPieceInv);
-		vec3 p = ro + rd * tPiece;
-		q = q + d * tPiece;
-		vec3 l = q - uCube[i], fn = faceNormal(l);
-		vec3 seam = seams(uCube, uCube[i], fn, l);
-		vec3 n = back * normalize(mix(fn, bevel(fn, l, .07), min(min(seam.x, seam.y), seam.z)));
-		float line = solidLine(fn, l, seam, .008, .008 + uPixel * tPiece);
-		float mirror = .04 + .7 * pow(1. - clamp(-dot(rd, n), 0., 1.), 4.);
+	// The ray to follow now, and how much of it is seen
+	vec3 ro = uEye, rd = eyeDir, part = vec3(1.);
+	float dist = 0.;
+	int look = EYES;
+	// The reflection on the glass waits until what is behind is done
+	vec3 waitRo = vec3(0.), waitRd = vec3(0., 0., 1.);
+	float waitPart = 0., waitDist = 0.;
 
-		// Through the glass, with at most one bounce inside
-		vec3 dir = refract(rd, n, 1. / IOR), o = p;
-		float inside = 0.;
-		for (int k = 0; k < 2; k++) {
-			vec3 qo = toPiece(o), qd = uPieceInv * dir / uPieceScale;
-			int j;
-			float t = pieceLeave(qo, qd, j);
-			inside += t;
-			o += dir * t;
-			vec3 lo = toPiece(o) - uCube[j], fo = faceNormal(lo);
-			vec3 so = seams(uCube, uCube[j], fo, lo);
-			vec3 no = back * normalize(mix(fo, bevel(fo, lo, .07), min(min(so.x, so.y), so.z)));
-			line = max(line, .55 * solidLine(fo, lo, so, .008, .008 + uPixel * tPiece));
-			vec3 leave = refract(dir, -no, IOR);
-			if (dot(leave, leave) > 0.) { dir = leave; break; }
-			dir = k == 0 ? reflect(dir, -(back * fo)) : rd;
+	for (int ray = 0; ray < uRays; ray++) {
+		Hit h = march(ro, rd);
+		vec3 nextRo = vec3(0.), nextRd = vec3(0., 0., 1.), nextPart = vec3(0.);
+		float nextDist = 0.;
+		int nextLook = GLANCE;
+
+		float tPiece = 1e9;
+		vec3 l = vec3(0.), fn = vec3(0., 0., 1.), edge = vec3(1.);
+		if (uPieceScale > 0. && look != GLASS) {
+			int i;
+			vec3 q = toPiece(ro), d = uPieceInv * rd / uPieceScale;
+			tPiece = pieceEnter(q, d, i);
+			// The mouth frame can be in front of the piece
+			if (look == EYES && tPiece < h.t && h.kind == 0 && rd.z > 0. && tPiece > -ro.z / rd.z) tPiece = 1e9;
+			if (tPiece < h.t) {
+				l = q + d * tPiece - uCubes[i];
+				fn = faceNormal(l);
+				edge = seams(0, uCubes[i], fn, l);
+			}
 		}
-		o = clamp(o, vec3(2e-3, 2e-3, -${UP - 0.5}), vec3(SIDE - 2e-3, SIDE - 2e-3, DEPTH - 2e-3));
-		c = look(o, dir, march(o, dir), tPiece) * exp(-inside * vec3(.10, .20, .75)) * (1. - .7 * uLost) + AMBER * (.025 + .6 * uLost);
-		vec3 r = reflect(rd, n);
-		c = mix(c, uBounce > 0 ? glance(p, r, tPiece) : studio(r), mirror);
-		c = mix(c, AMBER * (1.3 + uLost), line * (.55 + .4 * uLost));
+
+		if (look == EYES && tPiece < h.t) {
+			mat3 back = transpose(uPieceInv);
+			vec3 p = ro + rd * tPiece;
+			vec3 n = back * normalize(mix(fn, bevel(fn, l, .07), min(min(edge.x, edge.y), edge.z)));
+			float line = solidLine(fn, l, edge, .008, .008 + uPixel * tPiece);
+			float mirror = .04 + .7 * pow(1. - clamp(-dot(rd, n), 0., 1.), 4.);
+
+			// Through the glass, with at most one bounce inside
+			vec3 dir = refract(rd, n, 1. / IOR), o = p;
+			float inside = 0.;
+			for (int k = 0; k < uRays / 2; k++) {
+				vec3 qo = toPiece(o), qd = uPieceInv * dir / uPieceScale;
+				int j;
+				float t = pieceLeave(qo, qd, j);
+				inside += t;
+				o += dir * t;
+				vec3 lo = toPiece(o) - uCubes[j], fo = faceNormal(lo);
+				vec3 so = seams(0, uCubes[j], fo, lo);
+				vec3 no = back * normalize(mix(fo, bevel(fo, lo, .07), min(min(so.x, so.y), so.z)));
+				line = max(line, .55 * solidLine(fo, lo, so, .008, .008 + uPixel * tPiece));
+				vec3 leave = refract(dir, -no, IOR);
+				if (dot(leave, leave) > 0.) { dir = leave; break; }
+				dir = k == 0 ? reflect(dir, -(back * fo)) : rd;
+			}
+			line *= .55 + .4 * uLost;
+			c += AMBER * mix((.025 + .6 * uLost) * (1. - mirror), 1.3 + uLost, line);
+
+			nextRo = clamp(o, vec3(2e-3, 2e-3, -${UP - 0.5}), vec3(SIDE - 2e-3, SIDE - 2e-3, DEPTH - 2e-3));
+			nextRd = dir;
+			nextPart = exp(-inside * vec3(.10, .20, .75)) * (1. - .7 * uLost) * (1. - mirror) * (1. - line);
+			nextDist = tPiece;
+			nextLook = GLASS;
+			mirror *= 1. - line;
+			vec3 r = reflect(rd, n);
+			if (uBounce > 0) { waitRo = p; waitRd = r; waitPart = mirror; waitDist = tPiece; }
+			else c += studio(r) * mirror;
+		} else {
+			if (tPiece < h.t) {
+				// The piece in a reflection is only a tint
+				c += part * AMBER * (.03 + .4 * solidLine(fn, l, edge, .012, .02));
+				part *= vec3(.8, .66, .3);
+			}
+			if (h.kind == 0) c += part * outside(ro, rd);
+			else {
+				vec3 n, p = ro + rd * h.t;
+				float m;
+				vec3 base = surface(h, p, rd, dist + h.t, n, m);
+				vec3 r = reflect(rd, n);
+				// A bent normal must not send the reflection into the block
+				if (look != GLANCE && dot(r, h.n) < .02) r = normalize(r + h.n * (.02 - dot(r, h.n)));
+				if (look != GLANCE) base *= 1. - m;
+				c += part * base;
+				if (look != GLANCE && uBounce > 0) {
+					nextRo = p + h.n * 2e-3;
+					nextRd = r;
+					nextPart = part * m;
+					nextDist = dist + h.t;
+				} else c += part * studio(r) * m * (look == GLANCE ? .35 : .5);
+			}
+		}
+
+		if (nextPart.x > 0.) {
+			ro = nextRo; rd = nextRd; part = nextPart; dist = nextDist; look = nextLook;
+		} else if (waitPart > 0.) {
+			ro = waitRo; rd = waitRd; part = vec3(waitPart); dist = waitDist; look = GLANCE;
+			waitPart = 0.;
+		} else break;
 	}
 
 	// Where the piece would land: always visible, also behind the blocks
 	if (uLandOn > 0.) {
-		vec3 inv = 1. / safeDir(rd);
+		vec3 inv = 1. / safeDir(eyeDir);
 		float mark = 0., fill = 0.;
-		for (int k = 0; k < 4; k++) {
-			vec3 a = (uLand[k] - ro) * inv, b = (uLand[k] + 1. - ro) * inv;
+		// The two sides of each cube: first the near one, then the far one
+		for (int k = 0; k < uRays * 2; k++) {
+			vec3 at = uCubes[4 + k / 2];
+			vec3 a = (at - uEye) * inv, b = (at + 1. - uEye) * inv;
 			vec3 lo = min(a, b), hi = max(a, b);
 			float t0 = max(max(lo.x, lo.y), lo.z), t1 = min(min(hi.x, hi.y), hi.z);
-			if (t0 >= t1) continue;
-			fill = 1.;
-			vec3 l0 = ro + rd * t0 - uLand[k] - .5, l1 = ro + rd * t1 - uLand[k] - .5;
-			vec3 n0 = faceNormal(l0), n1 = faceNormal(l1), at = uLand[k];
-			// Not on the faces between two cubes
-			if (!has(uLand, at + n0)) mark = max(mark, solidLine(n0, l0, seams(uLand, at, n0, l0), .004, .008 + uPixel * t0));
-			if (!has(uLand, at + n1)) mark = max(mark, solidLine(n1, l1, seams(uLand, at, n1, l1), .004, .008 + uPixel * t1));
+			if (t0 < t1) {
+				fill = 1.;
+				float t = (k & 1) == 0 ? t0 : t1;
+				vec3 l = uEye + eyeDir * t - at - .5, n = faceNormal(l);
+				// Not on the faces between two cubes
+				if (!has(4, at + n)) mark = max(mark, solidLine(n, l, seams(4, at, n, l), .004, .008 + uPixel * t));
+			}
 		}
 		// Added to what is behind, like a colored light
 		c += vec3(1., .36, .06) * uLandOn * (fill * .05 + mark * .10);
@@ -394,22 +436,24 @@ vec3 film(vec3 x) {
 
 void main() {
 	vec3 c = vec3(0.);
-	if (uSamples == 1) c = film(pixel(gl_FragCoord.xy));
-	else {
-		// 4 samples on a rotated square
-		const vec2 at[4] = vec2[4](vec2(.125, .375), vec2(-.375, .125), vec2(.375, -.125), vec2(-.125, -.375));
-		for (int i = 0; i < 4; i++) c += film(pixel(gl_FragCoord.xy + at[i]));
-		c /= 4.;
+	// 4 samples on a rotated square, or 1 in the middle
+	for (int i = 0; i < uSamples; i++) {
+		vec2 at = vec2((i & 1) == 0 ? .125 : -.375, (i & 1) == 0 ? .375 : .125) * (i < 2 ? 1. : -1.);
+		if (uSamples == 1) at = vec2(0.);
+		c += film(pixel(gl_FragCoord.xy + at));
 	}
-	outColor = vec4(c, 1.);
+	outColor = vec4(c / float(uSamples), 1.);
 }`;
 
 
 ///////         RENDERER
 
-let renderer = null;
+let renderer = null;	// a promise
 export function getRenderer(onFail) {
-	if (!renderer) renderer = new RayTracer(onFail);
+	if (!renderer) {
+		renderer = new RayTracer(onFail).load();
+		renderer.catch(() => { renderer = null; });
+	}
 	return renderer;
 }
 
@@ -422,13 +466,17 @@ class RayTracer {
 		this.canvas.style.display = "none";
 		const gl = this.gl = this.canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
 		if (!gl) throw new Error("WebGL 2 not available");
-		this.program = this.compile();
+	}
+
+	async load() {
+		const gl = this.gl;
+		this.program = await this.compile();
 		document.getElementById("container").appendChild(this.canvas);
 		this.canvas.addEventListener("webglcontextlost", () => {
 			this.stop();
 			this.canvas.remove();
 			renderer = null;
-			onFail("context lost");
+			this.onFail("context lost");
 		});
 		gl.useProgram(this.program);
 		gl.bindVertexArray(gl.createVertexArray());
@@ -437,6 +485,10 @@ class RayTracer {
 			const name = gl.getActiveUniform(this.program, i).name;
 			this.at[name.replace("[0]", "")] = gl.getUniformLocation(this.program, name);
 		}
+
+		this.at.uLand = gl.getUniformLocation(this.program, "uCubes[4]");
+		gl.uniform1i(this.at.uSteps, 2 * N + LAYERS + 2);
+		gl.uniform1i(this.at.uRays, 4);
 
 		this.pieceCount = -1;
 		this.flash = new Float32Array(8);
@@ -450,9 +502,11 @@ class RayTracer {
 		this.frame = this.frame.bind(this);
 		this.resize = this.resize.bind(this);
 		this.setColors();
+		return this;
 	}
 
-	compile() {
+	// It can take some seconds: the browser does it on its own, and the page is not blocked
+	async compile() {
 		const gl = this.gl, program = gl.createProgram();
 		const parts = [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]].map(([type, source]) => {
 			const s = gl.createShader(type);
@@ -461,7 +515,12 @@ class RayTracer {
 			gl.attachShader(program, s);
 			return s;
 		});
+		const parallel = gl.getExtension("KHR_parallel_shader_compile");
 		gl.linkProgram(program);
+		// Asking for anything else before it is ready would block everything
+		while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+			await new Promise(done => setTimeout(done, 50));
+		}
 		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
 			throw new Error(parts.map(s => gl.getShaderInfoLog(s)).join("\n") + gl.getProgramInfoLog(program));
 		}
@@ -615,7 +674,7 @@ class RayTracer {
 		}
 		if (this.pieceCount !== m.count) {
 			this.pieceCount = m.count;
-			gl.uniform3fv(at.uCube, m.cubes.flat());
+			gl.uniform3fv(at.uCubes, m.cubes.flat());
 		}
 		// The matrix is by rows, WebGL wants columns: so this is already the inverse
 		gl.uniformMatrix3fv(at.uPieceInv, false, w.QuatMatrix(m.turn));

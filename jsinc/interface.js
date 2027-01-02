@@ -380,11 +380,18 @@ function UseRenderer(R) {
 	R.start();
 }
 
+// The first time Ray can need some seconds: the game waits for it
+function GraphicsLoading(Loading) {
+	El("startbutton").disabled=Loading;
+	El("startbutton").innerHTML=Loading?"LOADING...":"START";
+}
+
 function GraphicsNote(Txt) {
 	El("graphics_note").innerHTML=Txt;
 }
 
 function GraphicsFailed(err) {
+	GraphicsLoading(false);
 	if(err=="too slow") {
 		GraphicsNote("Ray is too slow on this device: using Classic");
 		SetOption("graphics","classic");
@@ -400,6 +407,7 @@ function GraphicsFailed(err) {
 
 function SetGraphics() {
 	if(Options.graphics=="classic") {
+		GraphicsLoading(false);
 		UseRenderer(Classic);
 		return;
 	}
@@ -408,8 +416,13 @@ function SetGraphics() {
 		var Link=document.createElement("a");
 		Link.href="jsinc/raytrace.js";
 		// Old browsers cannot even read the word import: so it is hidden in a string
+		GraphicsLoading(true);
 		new Function("url","return import(url)")(Link.href).then(function(M) {
-			if(Options.graphics=="ray") UseRenderer(M.getRenderer(GraphicsFailed));
+			return M.getRenderer(GraphicsFailed);
+		}).then(function(R) {
+			if(Options.graphics!="ray") return;
+			GraphicsLoading(false);
+			UseRenderer(R);
 		}).then(null,GraphicsFailed);
 	} catch(err) {
 		GraphicsFailed(err);
